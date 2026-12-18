@@ -26,8 +26,8 @@ def _get(url, timeout=30):
     tok = settings().get("token")
     if tok:  # для приватного репозиторію GitHub: токен лише з правом читання
         h["Authorization"] = f"Bearer {tok}"
-        if "api.github.com" in url and "/contents/" in url:
-            h["Accept"] = "application/vnd.github.raw"
+    if "api.github.com" in url and "/contents/" in url:
+        h["Accept"] = "application/vnd.github.raw"
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r:
         return r.read()
@@ -35,8 +35,8 @@ def _get(url, timeout=30):
 
 def check():
     s = settings()
-    if s.get("token") and s.get("repo"):
-        s["version_url"] = f"https://api.github.com/repos/{s['repo']}/contents/VERSION"
+    if s.get("repo"):  # API GitHub віддає свіжу версію одразу, raw-адреса кешується до 5 хвилин
+        s["version_url"] = f"https://api.github.com/repos/{s['repo']}/contents/VERSION?ref=main"
     if not s.get("version_url"):
         return {"ok": False, "local": local_version(), "error": "Адресу оновлень ще не налаштовано (update.json)"}
     try:
