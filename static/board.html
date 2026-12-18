@@ -45,7 +45,21 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 .tm.st{font-size:4.2vh;color:#ffb3b8}
 .row.fin{background:#0e2a66}
 .row.p1{background:linear-gradient(90deg,#123a85,#0e2a66);border-color:#ffd23f99}
-#results footer{display:flex;justify-content:flex-end;font-size:3.8vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
+#results footer{display:flex;justify-content:space-between;align-items:center;gap:2vw;font-size:3.8vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
+#venue{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-style:italic}
+#venue:not(:empty)::before{content:"";display:inline-block;width:.9vh;height:2.6vh;background:var(--coral);border-radius:.3vh;margin-right:1vw;vertical-align:-.3vh}
+/* офіційно: 1-3 золото/срібло/бронза, решта білі в червоній рамці */
+#lanes.ph-official .rk{background:#fff;color:#0a1b45;text-shadow:none;box-shadow:inset 0 0 0 .5vh var(--coral)}
+#lanes.ph-official .rk:empty{background:#ffffff14;box-shadow:none}
+#lanes.ph-official .rk.m1{background:linear-gradient(135deg,#fff3a6,#f2c230 45%,#b8860b);color:#3a2a00;box-shadow:none}
+#lanes.ph-official .rk.m2{background:linear-gradient(135deg,#ffffff,#c9d1d9 45%,#7f8a96);color:#1d2530;box-shadow:none}
+#lanes.ph-official .rk.m3{background:linear-gradient(135deg,#ffd2a8,#cd7f32 45%,#7a4512);color:#2b1300;box-shadow:none}
+/* виліт офіційних результатів хвилею з лівого верхнього кута по діагоналі */
+#lanes.enter .row{animation:flyin .9s cubic-bezier(.2,1.25,.35,1) both;animation-delay:calc(var(--i) * 110ms)}
+#lanes.enter .row>*{animation:wave .7s ease-out both;animation-delay:calc(var(--i) * 110ms + var(--j) * 70ms + 250ms)}
+@keyframes flyin{0%{opacity:0;transform:translate(-45vw,-35vh) rotate(-4deg) scale(.85)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes wave{0%{opacity:0;transform:translateY(-1.6vh)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#lanes.enter .row,#lanes.enter .row>*{animation:none}}
 /* прапор */
 #flag{background:#0057b7;place-items:center}
 #flagCv{position:absolute;inset:0;width:100%;height:100%}
@@ -79,7 +93,7 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 <section id="results" class="scr on">
   <header><div id="event"></div><div id="run"></div><div id="heat"></div></header>
   <div id="lanes"></div>
-  <footer><span class="clk"></span></footer>
+  <footer><span id="venue"></span><span class="clk"></span></footer>
 </section>
 <section id="flag" class="scr"><canvas id="flagCv"></canvas><div id="flagText"></div></section>
 <section id="pool" class="scr">
@@ -110,7 +124,7 @@ const SHOW_MS=15000;          /* проміжні й реакція світят
 const seen=new Map();         /* коли табло вперше побачило кожен проміжний */
 function fresh(key){const now=Date.now();if(!seen.has(key))seen.set(key,now);if(seen.size>400)seen.clear();return now-seen.get(key)<SHOW_MS}
 const code=L=>L.code||L.club||'';
-let lastLanes='';
+let lastLanes='',lastOff=null,enterUntil=0;
 function renderLanes(){
   if(!S)return;const H=S.heat||{},ph=['race','result','official'].includes(H.phase)?H.phase:'list';
   const hk=`${H.event}|${H.heat}|${H.start}`;
@@ -123,7 +137,8 @@ function renderLanes(){
     const bad=lanes.filter(l=>l.name&&!ok.includes(l));
     const empty=lanes.filter(l=>!l.name);
     rows=[...ok,...bad,...empty].map((L,i)=>{const st=STATUS[L.status];const r=ok.includes(L)?(L.place??i+1):'';
-      return `<div class="row${r===1?' p1':''}"><span class="rk">${esc(r)}</span><span class="ln2">${L.name?L.lane:''}</span>${nm(L)}<span class="${st?'tm st':'tm'}">${st?esc(st):L.time!=null&&L.name?fmt(L.time):''}</span></div>`});
+      const cells=[`<span class="rk${r>=1&&r<=3?' m'+r:''}">${esc(r)}</span>`,`<span class="ln2">${L.name?L.lane:''}</span>`,`<span class="nm">${L.name?nameHtml(L.name):''}</span>`,`<span class="cl">${esc(code(L))}</span>`,`<span class="${st?'tm st':'tm'}">${st?esc(st):L.time!=null&&L.name?fmt(L.time):''}</span>`];
+      return `<div class="row${r===1?' p1':''}" style="--i:${i}">${cells.map((c,j)=>c.replace('<span ',`<span style="--j:${j}" `)).join('')}</div>`});
   }else rows=lanes.map(L=>{
     const sp=L.splits||[],last=sp[sp.length-1],prev=sp[sp.length-2];
     if(ph==='list')return `<div class="row"><span class="ln">${L.lane}</span>${nm(L)}</div>`;
@@ -143,8 +158,12 @@ function renderLanes(){
     return `<div class="row${cls}"><span class="ln">${L.lane}</span>${nm(L)}<span class="lap">${lap}</span><span class="ds">${ds.startsWith('<')?ds:esc(ds)}</span><span class="tm">${tot}</span></div>`;
   });
   const html=rows.join('');
+  /* хвиля програється один раз, коли заплив стає офіційним */
+  const ok=ph==='official'?hk:null;
+  if(ok&&ok!==lastOff){lastOff=ok;enterUntil=Date.now()+2600;lastLanes=''}
+  if(!ok)lastOff=null;
   if(html!==lastLanes){lastLanes=html;$('lanes').innerHTML=html}
-  $('lanes').className='ph-'+ph;
+  $('lanes').className='ph-'+ph+(ok&&Date.now()<enterUntil?' enter':'');
 }
 function splitPlace(lanes,L){const n=L.splits.length,t=L.splits[n-1].time;
   return 1+(lanes||[]).filter(o=>o!==L&&(o.splits||[]).length>=n&&o.splits[n-1].time<t).length}
@@ -153,6 +172,7 @@ function render(){
   document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===S.mode));
   const H=S.heat||{};
   $('event').textContent=H.event||'';
+  $('venue').textContent=(S.pool||{}).name||'';
   $('heat').textContent=[H.heat?'Заплив '+H.heat:'',{race:'',result:'Результат',official:'Результат'}[H.phase]||''].filter(Boolean).join(' · ');
   renderLanes();
   $('flagText').textContent=S.flag?.text||'';
