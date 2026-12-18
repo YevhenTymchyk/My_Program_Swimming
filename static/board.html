@@ -19,7 +19,17 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 #heat{font-size:5vh;font-weight:700}
 #run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:var(--hi);padding-left:2vw}
 #lanes{background:var(--panel);display:grid;grid-template-rows:repeat(8,1fr)}
-.row{display:grid;grid-template-columns:5vh 2.3fr 1fr 6vh .95fr 1.05fr;align-items:center;gap:1.2vw;padding:0 1vw;border-bottom:.35vh solid var(--line);color:#fff;font-size:6vh;font-weight:500;white-space:nowrap}
+#lanes.ph-list{--cols:5vh 2.6fr 1fr}
+#lanes.ph-race{--cols:5vh 2.3fr .9fr 1fr .6fr 1.1fr}
+#lanes.ph-result{--cols:5vh 2.3fr .9fr 6vh 1fr 1.1fr}
+#lanes.ph-official{--cols:6vh 5vh 2.3fr .9fr 1.2fr}
+.rk{font-weight:700;color:var(--gold);text-align:right}
+.ln2{font-weight:500;opacity:.75;font-size:5vh}
+.lap{text-align:right;font-variant-numeric:tabular-nums;color:#cfe3ff;font-weight:700}
+.ds{text-align:left;font-size:4.2vh;color:#cfe3ff}
+.react{font-size:3vh;font-weight:500;opacity:.9;margin-left:.6vw}
+#run.off{font-size:8vh;color:#1a7f37}
+.row{display:grid;grid-template-columns:var(--cols);align-items:center;gap:1.2vw;padding:0 1vw;border-bottom:.35vh solid var(--line);color:#fff;font-size:6vh;font-weight:500;white-space:nowrap}
 .row:last-child{border-bottom:0}
 .row b,.ln,.cl,.pl,.tm{font-weight:700}
 .nm,.cl{overflow:hidden;text-overflow:ellipsis}
@@ -91,6 +101,46 @@ const nameHtml=n=>{const[f,...r]=String(n||'').trim().split(/\s+/);return `<b>${
 
 /* місце на останньому проміжному серед тих, хто його пройшов */
 const STATUS={DSQ:'ДИСКВ.',DNS:'НЕ СТАРТ.',DNF:'НЕ ФІН.'};
+const SHOW_MS=15000;          /* проміжні й реакція світяться 15 с і зникають */
+const seen=new Map();         /* коли табло вперше побачило кожен проміжний */
+function fresh(key){const now=Date.now();if(!seen.has(key))seen.set(key,now);if(seen.size>400)seen.clear();return now-seen.get(key)<SHOW_MS}
+const code=L=>L.code||L.club||'';
+let lastLanes='';
+function renderLanes(){
+  if(!S)return;const H=S.heat||{},ph=['race','result','official'].includes(H.phase)?H.phase:'list';
+  const hk=`${H.event}|${H.heat}|${H.start}`;
+  const lanes=Array.from({length:8},(_,i)=>(H.lanes||[]).find(x=>x.lane===i+1)||{lane:i+1});
+  const nm=L=>`<span class="nm">${L.name?nameHtml(L.name):''}</span><span class="cl">${esc(code(L))}</span>`;
+  let rows;
+  if(ph==='official'){
+    /* офіційно: порядковий номер 1-8, доріжка, ПІ, код, офіційний результат; дискваліфікації й інше внизу */
+    const ok=lanes.filter(l=>l.name&&l.time!=null&&!STATUS[l.status]).sort((a,b)=>(a.place??99)-(b.place??99)||a.time-b.time);
+    const bad=lanes.filter(l=>l.name&&!ok.includes(l));
+    const empty=lanes.filter(l=>!l.name);
+    rows=[...ok,...bad,...empty].map((L,i)=>{const st=STATUS[L.status];const r=ok.includes(L)?(L.place??i+1):'';
+      return `<div class="row${r===1?' p1':''}"><span class="rk">${esc(r)}</span><span class="ln2">${L.name?L.lane:''}</span>${nm(L)}<span class="${st?'tm st':'tm'}">${st?esc(st):L.time!=null&&L.name?fmt(L.time):''}</span></div>`});
+  }else rows=lanes.map(L=>{
+    const sp=L.splits||[],last=sp[sp.length-1],prev=sp[sp.length-2];
+    if(ph==='list')return `<div class="row"><span class="ln">${L.lane}</span>${nm(L)}</div>`;
+    let pl='',lap='',ds='',tot='',cls='';
+    if(L.time!=null&&(ph==='result'||ph==='race')){
+      /* після фінішу: позиція, останній відрізок (15 с), загальний результат */
+      pl=L.place??'';tot=fmt(L.time);cls=L.place===1?' p1 fin':' fin';
+      if(last&&fresh(`${hk}|${L.lane}|fin|${L.time}`))lap=fmt(L.time-last.time);
+    }else if(last&&fresh(`${hk}|${L.lane}|s${sp.length}|${last.time}`)){
+      /* під час запливу: проміжний (час відрізка), яку дистанцію пройдено, загальний час */
+      lap=fmt(last.time-(prev?prev.time:0));ds=last.dist?last.dist+' м':'';tot=fmt(last.time);
+    }else if(L.reaction!=null&&!last&&fresh(`${hk}|${L.lane}|r|${L.reaction}`)){
+      lap=(L.reaction/1000).toFixed(2);ds='<span class="react">реакція</span>';
+    }
+    if(ph==='result')return `<div class="row${cls}"><span class="ln">${L.lane}</span>${nm(L)}<span class="pl">${esc(pl)}</span><span class="lap">${lap}</span><span class="tm">${tot}</span></div>`;
+    if(L.time!=null)ds=`<span class="pl">${esc(pl)}</span>`;
+    return `<div class="row${cls}"><span class="ln">${L.lane}</span>${nm(L)}<span class="lap">${lap}</span><span class="ds">${ds.startsWith('<')?ds:esc(ds)}</span><span class="tm">${tot}</span></div>`;
+  });
+  const html=rows.join('');
+  if(html!==lastLanes){lastLanes=html;$('lanes').innerHTML=html}
+  $('lanes').className='ph-'+ph;
+}
 function splitPlace(lanes,L){const n=L.splits.length,t=L.splits[n-1].time;
   return 1+(lanes||[]).filter(o=>o!==L&&(o.splits||[]).length>=n&&o.splits[n-1].time<t).length}
 function render(){
@@ -99,19 +149,7 @@ function render(){
   const H=S.heat||{};
   $('event').textContent=H.event||'';
   $('heat').textContent=H.heat?'Заплив '+H.heat:'';
-  const showRes=H.phase!=='list';
-  $('lanes').innerHTML=Array.from({length:8},(_,i)=>{
-    const L=(H.lanes||[]).find(x=>x.lane===i+1)||{};
-    /* праворуч фінішний час, ліворуч від нього проміжні: реакція на старті, потім проміжний час і відрізок */
-    const sp=L.splits||[],last=sp[sp.length-1],prev=sp[sp.length-2];
-    const status=H.phase==='result'&&STATUS[L.status];
-    const fin=showRes&&L.time!=null&&!status;
-    let pl='',spA='',spB='',tm='',cls='',tmc='tm';
-    if(status){tm=status;tmc='tm st'}
-    else if(fin){pl=L.place??'';tm=fmt(L.time);if(last){spA=fmt(L.time-last.time);spB='відрізок'}cls=' fin'+(L.place===1?' p1':'')}
-    else if(showRes&&last){pl=splitPlace(H.lanes,L);spA=fmt(last.time);spB=prev?fmt(last.time-prev.time):(last.dist?last.dist+' м':'')}
-    else if(showRes&&L.reaction!=null){spA=(L.reaction/1000).toFixed(2);spB='реакція'}
-    return `<div class="row${cls}"><span class="ln">${i+1}</span><span class="nm">${L.name?nameHtml(L.name):''}</span><span class="cl">${esc(L.club)}</span><span class="pl">${esc(pl)}</span><span class="sp"><b>${spA}</b>${spB?`<i>${esc(spB)}</i>`:''}</span><span class="${tmc}">${esc(tm)}</span></div>`}).join('');
+  renderLanes();
   $('flagText').textContent=S.flag?.text||'';
   const P=S.pool||{};
   $('pTitle').textContent=P.title||'';$('pName').textContent=P.name||'';$('pDet').textContent=P.details||'';
@@ -146,7 +184,9 @@ function tick(){
     const H=S.heat||{};let r='';
     if(H.phase==='race'&&H.start)r=fmt(now-H.start).replace(/(\.\d)\d$/,'$1');
     if(H.phase==='result'&&H.stopped!=null)r=fmt(H.stopped);
-    $('run').textContent=r;
+    if(H.phase==='official')r='ОФІЦІЙНО';
+    $('run').textContent=r;$('run').classList.toggle('off',H.phase==='official');
+    if(now-(window._lt||0)>250){window._lt=now;renderLanes()}
     const W=S.warmup||{};
     if(W.end){const left=W.end-now;$('wLeft').textContent=left>0?mmss(left):'0:00';$('wSub').textContent=left>0?`до кінця розминки · закінчення о ${hm(W.end)}`:'Розминку завершено'}
     else{$('wLeft').textContent='';$('wSub').textContent=''}

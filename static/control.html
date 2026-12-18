@@ -189,7 +189,7 @@ function fill(){
   const H=S.heat;$('hEvent').textContent=H.event||'—';$('hHeat').textContent=H.heat||'—';
   const res=H.phase!=='list';
   $('hLanes').innerHTML=Array.from({length:8},(_,i)=>{const l=(H.lanes||[]).find(x=>x.lane===i+1)||{};const f=res&&l.time!=null,sp=res?(l.splits||[]):[],ls=sp[sp.length-1],pv=sp[sp.length-2];
-    return `<tr class="${f&&l.place===1?'p1':''}"><td>${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.club)}</td><td>${res&&l.reaction!=null?(l.reaction/1000).toFixed(2):''}</td><td>${ls?esc(ls.dist?ls.dist+' м  ':'')+fmt(ls.time):''}</td><td>${f&&ls?fmt(l.time-ls.time):ls&&pv?fmt(ls.time-pv.time):''}</td><td>${res&&H.phase==='result'&&ST[l.status]?ST[l.status]:f?fmt(l.time):''}</td><td class="pl">${f&&l.place?esc(l.place):''}</td></tr>`}).join('');
+    return `<tr class="${f&&l.place===1?'p1':''}"><td>${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.club)}</td><td>${res&&l.reaction!=null?(l.reaction/1000).toFixed(2):''}</td><td>${ls?esc(ls.dist?ls.dist+' м  ':'')+fmt(ls.time):''}</td><td>${f&&ls?fmt(l.time-ls.time):ls&&pv?fmt(ls.time-pv.time):''}</td><td>${H.phase==='official'&&ST[l.status]?ST[l.status]:f?fmt(l.time):''}</td><td class="pl">${f&&l.place?esc(l.place):''}</td></tr>`}).join('');
   const Q=S.quantum||{};$('qDot').classList.toggle('ok',!!Q.connected);
   $('qStat').textContent=Q.connected?'Quantum: дані надходять'+(Q.sim?' (імітація)':''):'Quantum: немає зв\'язку';
   setv('fText',S.flag.text);
@@ -221,7 +221,8 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset
 function simQuantum(){
   const N=['Коваленко Андрій','Мельник Денис','Шевчук Тарас','Бондар Ілля','Ткаченко Максим','Кравець Олексій','Савчук Роман','Олійник Марко'].sort(()=>Math.random()-.5);
   const C=['Надія','ДЮСШ-2','Академія','Синергія','Дельфін','Олімп'];
-  const lanes=N.map((n,i)=>({lane:i+1,name:n,club:C[i%C.length],time:null,place:null,splits:[]}));
+  const K=['НАД','ДЮСШ2','АКАД','СИН','ДЕЛ','ОЛІМП'];
+  const lanes=N.map((n,i)=>({lane:i+1,name:n,club:C[i%C.length],code:K[i%K.length],time:null,place:null,splits:[]}));
   const SKIP=25000,JUMP=20000;/* демо: годинник стартує з 0:25 і після 50 м перескакує ближче до фінішу */
   send({quantum:{connected:true,sim:true},heat:{event:'100 м вільний стиль – чоловіки',heat:(S.heat.heat||0)%9+1,phase:'list',start:null,stopped:null,lanes}});
   const dns=lanes[7],dsq=lanes[2];dns.status='DNS';/* демо: на 8-й доріжці не стартував, на 3-й дискваліфікація (видно лише в офіційних результатах) */
@@ -236,14 +237,14 @@ function simQuantum(){
     fin.forEach((f,k)=>timers.push(setTimeout(()=>{
       const cur=lanes.find(l=>l.lane===f.lane);cur.time=f.time;cur.place=k+1;
       const last=k===fin.length-1;
-      if(last){dsq.status='DSQ';let p=0;[...lanes].filter(l=>l.time!=null&&!l.status).sort((x,y)=>x.time-y.time).forEach(l=>l.place=++p);dsq.place=null}
       send({heat:{lanes,...(last?{phase:'result',stopped:f.time}:{})}});
-      if(last)timers.push(setTimeout(simQuantum,9000));
+      /* через кілька секунд оператор Quantum ставить OFFICIAL */
+      if(last)timers.push(setTimeout(()=>{dsq.status='DSQ';let p=0;[...lanes].filter(l=>l.time!=null&&!l.status).sort((x,y)=>x.time-y.time).forEach(l=>l.place=++p);dsq.place=null;send({heat:{lanes,phase:'official'}});timers.push(setTimeout(simQuantum,10000))},6000));
     },f.time-SKIP-JUMP)));
   },6000));
 }
 $('hRun').textContent='—';
-setInterval(()=>{if(!S)return;const H=S.heat;$('hRun').textContent=H.phase==='race'&&H.start?fmt(Date.now()-H.start).slice(0,-1):H.phase==='result'&&H.stopped!=null?fmt(H.stopped):'—'},100);
+setInterval(()=>{if(!S)return;const H=S.heat;$('hRun').textContent=H.phase==='race'&&H.start?fmt(Date.now()-H.start).slice(0,-1):H.phase==='official'?'Офіційно':H.phase==='result'&&H.stopped!=null?fmt(H.stopped):'—'},100);
 
 /* розминка */
 $('wGo').onclick=()=>{let end;const u=$('wUntil').value;

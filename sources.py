@@ -218,7 +218,9 @@ class MeetDB:
                     return r[k]
             return default
 
-        clubs = {g(c, "clubid"): str(g(c, "shortname", "name", "code", default="")).strip() for c in rows("club")}
+        crow = rows("club")
+        clubs = {g(c, "clubid"): str(g(c, "shortname", "name", "code", default="")).strip() for c in crow}
+        codes = {g(c, "clubid"): str(g(c, "code", "shortname", "name", default="")).strip() for c in crow}
         aths = {g(a, "athleteid"): a for a in rows("athlete")}
         stroke_names = {1: "вільний стиль", 2: "на спині", 3: "брас", 4: "батерфляй", 5: "комплексне плавання"}
         styles = {}
@@ -269,7 +271,7 @@ class MeetDB:
             heats[g(h, "heatid")] = (g(h, "swimeventid"), g(h, "heatnumber", "number", "heat"))
         n, max_lane = 0, 0
 
-        def put(evid, heatid, lane, name, club):
+        def put(evid, heatid, lane, name, club, code=""):
             nonlocal n, max_lane
             ev, hn = heats.get(heatid, (evid, None))
             no = ev_no.get(ev if ev is not None else evid)
@@ -279,16 +281,17 @@ class MeetDB:
                 return
             if no is None or lane <= 0:
                 return
-            self.heats.setdefault((no, hn), []).append({"lane": lane, "name": name, "club": club})
+            self.heats.setdefault((no, hn), []).append({"lane": lane, "name": name, "club": club, "code": code})
             n += 1; max_lane = max(max_lane, lane)
 
         for r in rows("swimresult"):
             a = aths.get(g(r, "athleteid"), {})
             name = f"{str(g(a, 'lastname', default='')).strip()} {str(g(a, 'firstname', default='')).strip()}".strip()
-            put(g(r, "swimeventid"), g(r, "heatid"), g(r, "lane", default=0), name, clubs.get(g(a, "clubid"), ""))
+            put(g(r, "swimeventid"), g(r, "heatid"), g(r, "lane", default=0), name, clubs.get(g(a, "clubid"), ""),
+                codes.get(g(a, "clubid"), ""))
         for r in rows("relay"):
             club = clubs.get(g(r, "clubid"), "")
-            put(g(r, "swimeventid"), g(r, "heatid"), g(r, "lane", default=0), club, "")
+            put(g(r, "swimeventid"), g(r, "heatid"), g(r, "lane", default=0), club, "", codes.get(g(r, "clubid"), ""))
         # дані про змагання: BSGLOBAL зберігає налаштування парами «назва → значення»
         meet = {}
         glob = rows("bsglobal")

@@ -196,7 +196,7 @@ def _api(path, q, body):
             return {"ok": False, "error": "Не обрано програму або заплив"}
         if not r["lanes"]:
             return {"ok": False, "error": f"У базі немає спортсменів для № {body.get('event')} заплив {body.get('heat')}"}
-        lanes = [{"lane": i, "name": "", "club": "", "time": None, "place": None, "splits": []} for i in range(1, 9)]
+        lanes = [{"lane": i, "name": "", "club": "", "code": "", "time": None, "place": None, "splits": []} for i in range(1, 9)]
         for l in r["lanes"]:
             if 1 <= l["lane"] <= 8:
                 lanes[l["lane"] - 1].update(l)
