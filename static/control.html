@@ -273,7 +273,7 @@ $('cRefresh').onclick=loadPorts;
 $('cConnect').onclick=async()=>{$('cStat').textContent='підключаюсь…';const r=await api('/api/serial/connect',{port:$('cPort').value,baud:+$('cBaud').value,format:$('cFmt').value});
   if(LOCAL){$('cStat').textContent='демо: підключено до '+$('cPort').value;$('cStat').className='st ok'}else if(!r.ok){$('cStat').textContent=r.error||'помилка';$('cStat').className='st bad'}};
 $('cDisc').onclick=()=>api('/api/serial/disconnect',{});
-$('pFromDb').onclick=async()=>{const r=await api('/api/pool/from-mdb',{});$('pHint').textContent=r.ok?'Дані оновлено з бази.':(LOCAL?'У демо в браузері база недоступна.':'Спершу підключіть базу на вкладці «Підключення».')};
+$('pFromDb').onclick=async()=>{const r=await api('/api/pool/from-mdb',{});$('pHint').textContent=r.ok?'Дані оновлено з бази.':(LOCAL?'У демо в браузері база недоступна.':(r.error||'Спершу підключіть базу на вкладці «Підключення».'))};
 $('mBrowse').onclick=async()=>{const r=await api('/api/mdb/browse',{});if(r.path)$('mPath').value=r.path};
 $('mOpen').onclick=async()=>{$('mStat').textContent='відкриваю…';const r=await api('/api/mdb/open',{path:$('mPath').value,password:$('mPw').value});
   $('mStat').textContent=r.ok?(r.info||'підключено'):(r.error||'помилка');$('mStat').className='st '+(r.ok?'ok':'bad');loadTree()};
@@ -292,7 +292,7 @@ function cascade(level){
 async function loadTree(){TREE=await api('/api/mdb/tree');if(!TREE||!TREE.events)TREE={sessions:[],events:[]};cascade(0)}
 $('sSes').onchange=()=>cascade(1);$('sProg').onchange=()=>cascade(3);
 $('sShow').onclick=async()=>{const r=await api('/api/mdb/show',{event:+$('sProg').value,heat:+$('sHeat').value});
-  $('sRes').textContent=r.ok?`Виведено на табло: № ${$('sProg').value}, заплив ${$('sHeat').value} (спортсменів: ${r.count}).`:'Не вдалося вивести склад.'};
+  $('sRes').textContent=r.ok?`Виведено на табло: № ${$('sProg').value}, заплив ${$('sHeat').value} (спортсменів: ${r.count}).`:(r.error||'Не вдалося вивести склад.')};
 $('sNext').onclick=()=>{const s=$('sHeat');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;}else{const p=$('sProg');if(p.selectedIndex<p.options.length-1){p.selectedIndex++;cascade(3)}else{const d=$('sSes');if(d.selectedIndex<d.options.length-1){d.selectedIndex++;cascade(1)}}}$('sShow').click()};
 /* повний екран табло */
 $('fsBtn').onclick=()=>{const on=!(S.board?.fullscreen??true);if(LOCAL){send({board:{fullscreen:on}});return}api('/api/board/fullscreen',{on})};

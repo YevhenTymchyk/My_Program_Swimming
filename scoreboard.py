@@ -133,6 +133,14 @@ def pool_from_mdb():
 
 
 def api(path, q, body):
+    try:
+        return _api(path, q, body)
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return {"ok": False, "error": f"Помилка програми: {type(e).__name__}: {e}"}
+
+
+def _api(path, q, body):
     if path == "/api/ports":
         return QuantumLink.ports()
     if path == "/api/serial/connect":
@@ -167,7 +175,10 @@ def api(path, q, body):
             pool_from_mdb()
         return {"ok": ok, "error": mdb.error, "info": mdb.info}
     if path == "/api/pool/from-mdb":
-        return {"ok": pool_from_mdb()}
+        if not mdb.status()["ok"]:
+            return {"ok": False, "error": "База не підключена: " + (mdb.error or "відкрийте її на вкладці «Підключення»")}
+        ok = pool_from_mdb()
+        return {"ok": ok, "error": "" if ok else "У базі не знайшлося назви змагань чи басейну. Надішліть schema.txt з папки програми."}
     if path == "/api/mdb/tree":
         return mdb.tree()
     if path == "/api/mdb/heat":
@@ -177,12 +188,19 @@ def api(path, q, body):
             return {"error": "Невірний номер"}
         return mdb.heat(ev, ht)
     if path == "/api/mdb/show":
-        r = mdb.heat(int(body.get("event", 0)), int(body.get("heat", 0)))
+        if not mdb.status()["ok"]:
+            return {"ok": False, "error": "База не підключена: " + (mdb.error or "відкрийте її на вкладці «Підключення»")}
+        try:
+            r = mdb.heat(int(body.get("event", 0)), int(body.get("heat", 0)))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Не обрано програму або заплив"}
+        if not r["lanes"]:
+            return {"ok": False, "error": f"У базі немає спортсменів для № {body.get('event')} заплив {body.get('heat')}"}
         lanes = [{"lane": i, "name": "", "club": "", "time": None, "place": None, "splits": []} for i in range(1, 9)]
         for l in r["lanes"]:
             if 1 <= l["lane"] <= 8:
                 lanes[l["lane"] - 1].update(l)
-        apply_patch({"heat": {"event": r["event"], "heat": int(body.get("heat", 0)), "lanes": lanes,
+        apply_patch({"mode": "results", "heat": {"event": r["event"], "heat": int(body.get("heat", 0)), "lanes": lanes,
                               "phase": "list", "start": None, "stopped": None}})
         return {"ok": True, "count": len(r["lanes"])}
     return None
