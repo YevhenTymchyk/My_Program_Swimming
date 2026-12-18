@@ -285,19 +285,33 @@ class MeetDB:
         for r in rows("relay"):
             club = clubs.get(g(r, "clubid"), "")
             put(g(r, "swimeventid"), g(r, "heatid"), g(r, "lane", default=0), club, "")
-        # дані про змагання
+        # дані про змагання: BSGLOBAL зберігає налаштування парами «назва → значення»
         meet = {}
         glob = rows("bsglobal")
-        if glob and {"name", "value"} <= set(glob[0]):
-            kv = {str(x["name"]).lower(): x["value"] for x in glob}
-        else:
-            kv = glob[0] if glob else {}
-        pick = lambda *ks: next((str(kv[k]).strip() for k in ks if kv.get(k) not in (None, "")), "")
-        course = pick("course", "meetcourse", "poolcourse").upper()
+        kv = {}
+        if glob and "name" in glob[0]:
+            vcols = [c for c in glob[0] if c != "name" and not c.endswith("id")]
+            pref = [c for c in ("value", "data", "val", "valuestr", "text", "string", "memo") if c in vcols]
+            for x in glob:
+                v = next((x[c] for c in (pref or vcols) if x.get(c) not in (None, "")), None)
+                if isinstance(v, (bytes, bytearray)):
+                    try: v = v.decode("utf-8")
+                    except Exception: v = None
+                kv[str(x["name"]).strip().lower()] = v
+        elif glob:
+            kv = {k: v for k, v in glob[0].items()}
+
+        def fuzzy(*parts_list):
+            for parts in parts_list:
+                for k, v in kv.items():
+                    if v not in (None, "") and all(p in k for p in parts) and len(str(v)) < 200:
+                        return str(v).strip()
+            return ""
+        course = fuzzy(("course",)).upper()
         length = "50 м" if course in ("1", "LCM", "L") else "25 м" if course in ("2", "SCM", "S") else ""
-        lanes = pick("lanemax", "lanes", "lanecount", "poollanes")
-        meet["title"] = pick("meetname", "name", "meet", "title")
-        meet["name"] = pick("pool", "poolname", "city", "meetcity", "place", "location")
+        lanes = fuzzy(("lanemax",), ("lane", "count"), ("lanes",))
+        meet["title"] = fuzzy(("meet", "name"), ("meetname",), ("competition",))
+        meet["name"] = fuzzy(("pool", "name"), ("city",), ("place",), ("location",))
         meet["details"] = " · ".join(x for x in (length, f"{lanes} доріжок" if lanes else "") if x)
         self.meet = meet
         self.info = (f"SPLASH: подій {len(self.events)}, спортсменів {len(aths)}, клубів {len(clubs)}, "
