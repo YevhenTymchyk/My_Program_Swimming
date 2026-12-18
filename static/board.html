@@ -12,35 +12,40 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
 body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 .scr{position:fixed;inset:0;display:none}
 .scr.on{display:grid}
-/* результати */
-#results{background:var(--frame);color:var(--ink);grid-template-rows:auto 1fr auto;padding:1.2vh 0}
-#results header{display:grid;grid-template-columns:1fr auto;align-items:end;text-transform:uppercase;line-height:1.05;padding:0 2vw .6vh}
-#event{font-size:6.2vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#heat{font-size:5vh;font-weight:700}
-#run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:var(--hi);padding-left:2vw}
-#lanes{background:var(--panel);display:grid;grid-template-rows:repeat(8,1fr)}
-#lanes.ph-list{--cols:5vh 2.6fr 1fr}
-#lanes.ph-race{--cols:5vh 2.3fr .9fr 1fr .6fr 1.1fr}
-#lanes.ph-result{--cols:5vh 2.3fr .9fr 6vh 1fr 1.1fr}
-#lanes.ph-official{--cols:6vh 5vh 2.3fr .9fr 1.2fr}
-.rk{font-weight:700;color:var(--gold);text-align:right}
-.ln2{font-weight:500;opacity:.75;font-size:5vh}
-.lap{text-align:right;font-variant-numeric:tabular-nums;color:#cfe3ff;font-weight:700}
-.ds{text-align:left;font-size:4.2vh;color:#cfe3ff}
+/* результати: стиль телетрансляції — темно-синій океан, панель із заокругленням, темні смуги-рядки, кораловий номер */
+#results{--coral:#ff4f5a;--navy:#0a1b45;--edge:#8fb8ff66;--sub:#9cc7ff;
+  background:radial-gradient(120% 70% at 15% 0%,#1a6fd0 0%,transparent 60%),radial-gradient(90% 60% at 100% 100%,#0a5fb8 0%,transparent 65%),linear-gradient(160deg,#0b3f8f,#04163f 70%);
+  color:#fff;grid-template-rows:auto 1fr auto;padding:2vh 2vw 1.2vh;gap:1.4vh}
+#results header{display:grid;grid-template-columns:1fr auto;align-items:end;line-height:1.05;padding:0 .6vw}
+#event{font-size:7vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .4vh 1.5vh #0008;letter-spacing:.01em}
+#heat{font-size:4.2vh;font-weight:500;font-style:italic;color:var(--sub);margin-top:.4vh}
+#run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;padding-left:2vw;text-shadow:0 .4vh 1.5vh #0008}
+#run.off{font-size:7vh;color:#fff;background:var(--coral);padding:.6vh 2vw;border-radius:1vh;align-self:center;text-shadow:none;font-style:italic}
+#lanes{background:linear-gradient(#2a78d6,#1b5fb8);border-radius:2.2vh;padding:1.2vh 1vw;display:grid;grid-template-rows:repeat(8,1fr);gap:.9vh;box-shadow:0 1vh 4vh #0007,inset 0 0 0 .25vh #ffffff33}
+#lanes.ph-list{--cols:8vh 2.6fr 1fr}
+#lanes.ph-race{--cols:8vh 2.3fr .9fr 1fr .6fr 1.1fr}
+#lanes.ph-result{--cols:8vh 2.3fr .9fr 6vh 1fr 1.1fr}
+#lanes.ph-official{--cols:8vh 5vh 2.3fr .9fr 1.2fr}
+.row{display:grid;grid-template-columns:var(--cols);align-items:stretch;gap:1.2vw;padding:0 1.4vw 0 0;background:var(--navy);border:.2vh solid var(--edge);border-radius:1vh;overflow:hidden;color:#fff;font-size:5.6vh;font-weight:500;white-space:nowrap}
+.row>*{align-self:center}
+.ln,.rk{align-self:stretch;display:grid;place-items:center;background:var(--coral);color:#fff;font-weight:700;font-size:5.6vh;text-shadow:0 .2vh .6vh #0005}
+.rk:empty{background:#ffffff14}
+.ln2{font-weight:500;opacity:.7;font-size:4.4vh;text-align:center}
+.nm{overflow:hidden;text-overflow:ellipsis;font-style:italic;font-weight:400}
+.nm b{font-weight:700}
+.cl{justify-self:start;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;font-weight:700;font-size:3.8vh;letter-spacing:.04em;padding:.3vh .8vw;border-radius:.6vh;background:#ffffff1f;border:.15vh solid #ffffff40;max-width:100%}
+.cl:empty{display:none}
+.lap{text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-weight:700}
+.ds{text-align:left;font-size:4vh;color:var(--sub)}
 .react{font-size:3vh;font-weight:500;opacity:.9;margin-left:.6vw}
-#run.off{font-size:8vh;color:#1a7f37}
-.row{display:grid;grid-template-columns:var(--cols);align-items:center;gap:1.2vw;padding:0 1vw;border-bottom:.35vh solid var(--line);color:#fff;font-size:6vh;font-weight:500;white-space:nowrap}
-.row:last-child{border-bottom:0}
-.row b,.ln,.cl,.pl,.tm{font-weight:700}
-.nm,.cl{overflow:hidden;text-overflow:ellipsis}
-.cl{text-transform:uppercase}
-.pl{text-align:right;color:var(--gold)}
-.tm{font-variant-numeric:tabular-nums;text-align:right}
-.sp{display:grid;justify-items:end;line-height:1;font-variant-numeric:tabular-nums;color:#cfe3ff;font-weight:700}
+.pl{text-align:right;font-weight:700;color:#ffd23f}
+.tm{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.sp{display:grid;justify-items:end;line-height:1;font-variant-numeric:tabular-nums;color:var(--sub);font-weight:700}
 .sp b{font-size:5vh}.sp i{font-style:normal;font-size:3vh;font-weight:500;opacity:.9;margin-top:.3vh}
-.tm.st{font-size:4.4vh;color:#ffd0d0}
-.row.fin{background:#ffffff1a}.row.p1{background:#ffffff33}
-#results footer{display:flex;justify-content:space-between;font-size:4.2vh;font-weight:700;padding:.4vh 2vw 0;font-variant-numeric:tabular-nums}
+.tm.st{font-size:4.2vh;color:#ffb3b8}
+.row.fin{background:#0e2a66}
+.row.p1{background:linear-gradient(90deg,#123a85,#0e2a66);border-color:#ffd23f99}
+#results footer{display:flex;justify-content:flex-end;font-size:3.8vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
 /* прапор */
 #flag{background:#0057b7;place-items:center}
 #flagCv{position:absolute;inset:0;width:100%;height:100%}
@@ -148,7 +153,7 @@ function render(){
   document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===S.mode));
   const H=S.heat||{};
   $('event').textContent=H.event||'';
-  $('heat').textContent=H.heat?'Заплив '+H.heat:'';
+  $('heat').textContent=[H.heat?'Заплив '+H.heat:'',{race:'',result:'Результат',official:'Результат'}[H.phase]||''].filter(Boolean).join(' · ');
   renderLanes();
   $('flagText').textContent=S.flag?.text||'';
   const P=S.pool||{};
