@@ -279,21 +279,22 @@ $('mOpen').onclick=async()=>{$('mStat').textContent='відкриваю…';cons
   $('mStat').textContent=r.ok?(r.info||'підключено'):(r.error||'помилка');$('mStat').className='st '+(r.ok?'ok':'bad');loadTree()};
 /* вибір з бази: сесія → дисципліна → № програми → заплив */
 let TREE={sessions:[],events:[]};
-const opts=(sel,list,keep)=>{const v=keep??sel.value;sel.innerHTML=list.map(([val,txt])=>`<option value="${esc(val)}">${esc(txt)}</option>`).join('');if(list.some(([x])=>String(x)===String(v)))sel.value=v};
-function cascade(level){
+const opts=(sel,list,keep)=>{const v=keep===undefined?sel.value:keep;sel.innerHTML=list.map(([val,txt])=>`<option value="${esc(val)}">${esc(txt)}</option>`).join('');if(list.some(([x])=>String(x)===String(v)))sel.value=v};
+/* reset=true: нижчі списки починаються з першого пункту (а не зберігають старий номер) */
+function cascade(level,reset){const k=reset?'':undefined;
   if(level<=0)opts($('sSes'),TREE.sessions.map(s=>[s,s]));
   const ev1=TREE.events.filter(e=>e.session===$('sSes').value);
-  if(level<=2)opts($('sProg'),ev1.map(e=>[e.no,'№ '+e.no]));
+  if(level<=2)opts($('sProg'),ev1.map(e=>[e.no,'№ '+e.no]),k);
   const ev3=ev1.find(e=>String(e.no)===$('sProg').value);
   $('sDisc').textContent=ev3?ev3.disc:'—';
-  if(level<=3)opts($('sHeat'),(ev3?ev3.heats:[]).map(h=>[h,'Заплив '+h]));
+  if(level<=3)opts($('sHeat'),(ev3?ev3.heats:[]).map(h=>[h,'Заплив '+h]),k);
   $('sRes').textContent=TREE.events.length?'Списки заповнюються лише тим, що є в підключеній базі.':'База не підключена або в ній немає запливів. Підключіть її на вкладці «Підключення».';
 }
 async function loadTree(){TREE=await api('/api/mdb/tree');if(!TREE||!TREE.events)TREE={sessions:[],events:[]};cascade(0)}
-$('sSes').onchange=()=>cascade(1);$('sProg').onchange=()=>cascade(3);
+$('sSes').onchange=()=>cascade(1,true);$('sProg').onchange=()=>cascade(3,true);
 $('sShow').onclick=async()=>{const r=await api('/api/mdb/show',{event:+$('sProg').value,heat:+$('sHeat').value});
   $('sRes').textContent=r.ok?`Виведено на табло: № ${$('sProg').value}, заплив ${$('sHeat').value} (спортсменів: ${r.count}).`:(r.error||'Не вдалося вивести склад.')};
-$('sNext').onclick=()=>{const s=$('sHeat');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;}else{const p=$('sProg');if(p.selectedIndex<p.options.length-1){p.selectedIndex++;cascade(3)}else{const d=$('sSes');if(d.selectedIndex<d.options.length-1){d.selectedIndex++;cascade(1)}}}$('sShow').click()};
+$('sNext').onclick=()=>{const s=$('sHeat');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;}else{const p=$('sProg');if(p.selectedIndex<p.options.length-1){p.selectedIndex++;cascade(3,true)}else{const d=$('sSes');if(d.selectedIndex<d.options.length-1){d.selectedIndex++;cascade(1,true)}}}$('sShow').click()};
 /* повний екран табло */
 $('fsBtn').onclick=()=>{const on=!(S.board?.fullscreen??true);if(LOCAL){send({board:{fullscreen:on}});return}api('/api/board/fullscreen',{on})};
 function fillConn(){const C=S.conn||{},se=C.serial||{},md=C.mdb||{},cfg=C.cfg||{};if(LOCAL)return;
