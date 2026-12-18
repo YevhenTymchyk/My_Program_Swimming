@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Табло</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--frame:#f1ecfa;--panel:#1f6fc4;--line:#ffffffcc;--ink:#10306a;--gold:#ffd23f;--hi:#0d4f98;--blue:#0057b7;--yellow:#ffd700}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
+.scr{position:fixed;inset:0;display:none}
+.scr.on{display:grid}
+/* результати */
+#results{background:var(--frame);color:var(--ink);grid-template-rows:auto 1fr auto;padding:1.2vh 1.6vw}
+#results header{display:grid;grid-template-columns:1fr auto;align-items:end;text-transform:uppercase;line-height:1.05;padding:0 .6vw .6vh}
+#event{font-size:6.2vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#heat{font-size:5vh;font-weight:700}
+#run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:var(--hi);padding-left:2vw}
+#lanes{background:var(--panel);display:grid;grid-template-rows:repeat(8,1fr)}
+.row{display:grid;grid-template-columns:5vh 2.3fr 1fr 6vh 1.05fr .85fr;align-items:center;gap:1.2vw;padding:0 1vw;border-bottom:.35vh solid var(--line);color:#fff;font-size:6vh;font-weight:500;white-space:nowrap}
+.row:last-child{border-bottom:0}
+.row b,.ln,.cl,.pl,.tm{font-weight:700}
+.nm,.cl{overflow:hidden;text-overflow:ellipsis}
+.cl{text-transform:uppercase}
+.pl{text-align:right;color:var(--gold)}
+.tm{font-variant-numeric:tabular-nums;text-align:right}
+.df{font-size:4.6vh;text-align:right;font-variant-numeric:tabular-nums;color:#cfe3ff}
+.row.sp .tm{color:#cfe3ff}
+.row.fin{background:#ffffff1a}.row.p1{background:#ffffff33}
+#results footer{display:flex;justify-content:space-between;font-size:4.2vh;font-weight:700;padding:.4vh .6vw 0;font-variant-numeric:tabular-nums}
+/* прапор */
+#flag{background:#0057b7;place-items:center}
+#flagCv{position:absolute;inset:0;width:100%;height:100%}
+#flagText{position:relative;color:#fff;font-size:11vh;font-weight:700;text-transform:uppercase;text-align:center;text-shadow:0 .6vh 3vh #000a;padding:0 4vw}
+/* басейн */
+#pool{background:linear-gradient(#0d4f98,#1f6fc4);color:#fff;grid-template-rows:auto 1fr auto;padding:4vh 4vw;text-align:center}
+#pTitle{font-size:7vh;font-weight:700;text-transform:uppercase;line-height:1.1}
+#pool main{display:grid;align-content:center;gap:3vh}
+#pName{font-size:11vh;font-weight:700;line-height:1.05}
+#pDet{font-size:7vh}
+#pWater{font-size:7vh;font-weight:700;color:var(--yellow)}
+#pText{font-size:5vh;opacity:.9}
+#pClock{font-size:9vh;font-weight:700;font-variant-numeric:tabular-nums}
+/* розминка */
+#warmup{background:var(--frame);color:var(--ink);place-items:center;align-content:center;gap:2vh;text-align:center}
+#warmup h1{margin:0;font-size:14vh;text-transform:uppercase;letter-spacing:.02em}
+#wLeft{font-size:30vh;font-weight:700;font-variant-numeric:tabular-nums;color:var(--panel);line-height:1}
+#wSub{font-size:6vh}
+#wText{font-size:5vh;font-weight:700;padding:1vh 4vw;background:var(--panel);color:#fff}
+/* тривога */
+#alert{background:#b00010;color:#fff;place-items:center;align-content:center;gap:3vh;text-align:center;animation:pulse 1.6s ease-in-out infinite}
+#alert h1{margin:0;font-size:17vh;line-height:1;text-transform:uppercase}
+#aText{font-size:7vh;font-weight:700;max-width:90vw}
+#aSince{font-size:6vh;font-variant-numeric:tabular-nums;opacity:.9}
+@keyframes pulse{50%{background:#7a000b}}
+#blank{background:#000}
+@media(prefers-reduced-motion:reduce){#alert{animation:none}}
+</style>
+</head>
+<body>
+<section id="results" class="scr on">
+  <header><div id="event"></div><div id="run"></div><div id="heat"></div></header>
+  <div id="lanes"></div>
+  <footer><span class="clk"></span></footer>
+</section>
+<section id="flag" class="scr"><canvas id="flagCv"></canvas><div id="flagText"></div></section>
+<section id="pool" class="scr">
+  <div id="pTitle"></div>
+  <main><div id="pName"></div><div id="pDet"></div><div id="pWater"></div><div id="pText"></div></main>
+  <div id="pClock" class="clk"></div>
+</section>
+<section id="warmup" class="scr">
+  <h1>Розминка</h1><div id="wLeft"></div><div id="wSub"></div><div id="wText"></div>
+</section>
+<section id="alert" class="scr">
+  <h1>Повітряна<br>тривога</h1><div id="aText"></div><div id="aSince"></div>
+</section>
+<section id="blank" class="scr"></section>
+<script>
+{
+let S=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=ms=>{if(ms==null)return'';const t=Math.max(0,ms)/1000,m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return m?`${m}:${s}`:s};
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
+const hm=ts=>new Date(ts).toTimeString().slice(0,5);
+const nameHtml=n=>{const[f,...r]=String(n||'').trim().split(/\s+/);return `<b>${esc((f||'').toUpperCase())}</b> ${esc(r.join(' '))}`};
+
+/* місце на останньому проміжному серед тих, хто його пройшов */
+function splitPlace(lanes,L){const n=L.splits.length,t=L.splits[n-1].time;
+  return 1+(lanes||[]).filter(o=>o!==L&&(o.splits||[]).length>=n&&o.splits[n-1].time<t).length}
+function render(){
+  if(!S)return;
+  document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===S.mode));
+  const H=S.heat||{};
+  $('event').textContent=H.event||'';
+  $('heat').textContent=H.heat?'Заплив '+H.heat:'';
+  const showRes=H.phase!=='list';
+  $('lanes').innerHTML=Array.from({length:8},(_,i)=>{
+    const L=(H.lanes||[]).find(x=>x.lane===i+1)||{};
+    const fin=showRes&&L.time!=null;
+    const sp=L.splits||[],last=sp[sp.length-1];
+    let pl='',tm='',df='',cls='';
+    if(fin){pl=L.place??'';tm=fmt(L.time);if(last)df=fmt(L.time-last.time);cls=' fin'+(L.place===1?' p1':'')}
+    else if(showRes&&last){pl=splitPlace(H.lanes,L);tm=fmt(last.time);const prev=sp[sp.length-2];df=prev?fmt(last.time-prev.time):'';cls=' sp'}
+    return `<div class="row${cls}"><span class="ln">${i+1}</span><span class="nm">${L.name?nameHtml(L.name):''}</span><span class="cl">${esc(L.club)}</span><span class="pl">${esc(pl)}</span><span class="tm">${tm}</span><span class="df">${df}</span></div>`}).join('');
+  $('flagText').textContent=S.flag?.text||'';
+  const P=S.pool||{};
+  $('pTitle').textContent=P.title||'';$('pName').textContent=P.name||'';$('pDet').textContent=P.details||'';
+  $('pWater').textContent=P.water?`Температура води ${P.water}°C`:'';$('pText').textContent=P.text||'';
+  $('wText').textContent=S.warmup?.text||'';$('wText').style.display=S.warmup?.text?'':'none';
+  $('aText').textContent=S.alert?.text||'';
+}
+/* прапор, що майорить: тканина розбита на вертикальні смужки зі зсувом і світлотінню */
+const cv=document.getElementById('flagCv'),cx=cv.getContext('2d');
+function drawFlag(t){
+  /* на весь екран, без фону й древка: межа синього й жовтого хвилюється, по тканині ходять складки */
+  const dpr=Math.min(devicePixelRatio||1,2),W=cv.clientWidth*dpr,H=cv.clientHeight*dpr;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const amp=H*.045,step=Math.max(2,Math.round(W/480)),s=t/1000;
+  for(let x=0;x<W;x+=step){
+    const u=x/W,ph=u*7-s*2.4,ph2=u*12.5-s*3.5;
+    const dy=amp*(Math.sin(ph)+.35*Math.sin(ph2));
+    const light=1+.11*(Math.cos(ph)+.5*Math.cos(ph2));
+    const mid=H/2+dy;
+    cx.fillStyle=`rgb(0,${Math.min(255,87*light)|0},${Math.min(255,183*light)|0})`;cx.fillRect(x,0,step+1,mid+1);
+    cx.fillStyle=`rgb(${Math.min(255,255*light)|0},${Math.min(255,215*light)|0},${Math.min(255,20*light)|0})`;cx.fillRect(x,mid,step+1,H-mid);
+    if(light>1){cx.fillStyle=`rgba(255,255,255,${(light-1)*.45})`;cx.fillRect(x,0,step+1,H)}
+    else{cx.fillStyle=`rgba(0,0,40,${(1-light)*.5})`;cx.fillRect(x,0,step+1,H)}
+  }
+}
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(){
+  const now=Date.now();
+  if(S&&S.mode==='flag')drawFlag(still?0:performance.now());
+  document.querySelectorAll('.clk').forEach(e=>e.textContent=new Date().toTimeString().slice(0,5));
+  if(S){
+    const H=S.heat||{};let r='';
+    if(H.phase==='race'&&H.start)r=fmt(now-H.start).replace(/(\.\d)\d$/,'$1');
+    if(H.phase==='result'&&H.stopped!=null)r=fmt(H.stopped);
+    $('run').textContent=r;
+    const W=S.warmup||{};
+    if(W.end){const left=W.end-now;$('wLeft').textContent=left>0?mmss(left):'0:00';$('wSub').textContent=left>0?`до кінця розминки · закінчення о ${hm(W.end)}`:'Розминку завершено'}
+    else{$('wLeft').textContent='';$('wSub').textContent=''}
+    const A=S.alert||{};
+    $('aSince').textContent=A.since?`Початок о ${hm(A.since)} · триває ${mmss(now-A.since)}`:'';
+  }
+  requestAnimationFrame(tick);
+}
+addEventListener('message',e=>{if(e.data&&e.data.sbState){S=e.data.sbState;render()}});
+let VER=null;
+function connect(){
+  if(window.SB_LOCAL)return;
+  const es=new EventSource('/events');
+  es.onmessage=e=>{S=JSON.parse(e.data);if(S.version){if(VER&&VER!==S.version){location.reload();return}VER=S.version}render()};
+  es.onerror=()=>{es.close();setTimeout(connect,2000)};
+}
+/* Esc на табло вимикає повний екран (вікно табло стане звичайним) */
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!window.SB_LOCAL)fetch('/api/board/fullscreen',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"on":false}'})});
+connect();tick();
+}
+</script>
+</body>
+</html>

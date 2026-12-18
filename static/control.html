@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пульт табло</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#14213d;--mut:#5b6577;--blue:#1f6fc4;--red:#c8102e;--line:#d6dce6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Roboto Condensed",system-ui,sans-serif}
+button,input,select{font:inherit}
+select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;width:100%;font-size:16px;background:#fff;color:var(--ink)}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px;margin:0}
+legend{font-weight:700;padding:0 6px}
+.st{font-weight:700}.st.ok{color:#2a7d34}.st.bad{color:#c8102e}
+#raw{background:#0e1626;color:#9fe0a8;font:13px/1.4 Consolas,monospace;padding:10px;border-radius:6px;height:160px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+.g4{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr) minmax(0,2fr) minmax(0,.9fr);gap:10px}
+.ro{display:flex;align-items:center;min-height:40px;padding:6px 10px;border-radius:6px;background:#eef1f6;color:var(--ink);font-size:16px;font-weight:700}
+@media(max-width:700px){.g4{grid-template-columns:1fr 1fr}}
+#air #fsBtn{margin-left:12px}#air #fsBtn.on{background:#2a9d3a;border-color:#2a9d3a;color:#fff}
+.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;font-weight:700}
+button:hover{border-color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb703;outline-offset:1px}
+button.pri{background:var(--blue);color:#fff;border-color:var(--blue)}
+button.red{background:var(--red);color:#fff;border-color:var(--red)}
+input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;width:100%;font-size:16px;background:#fff;color:var(--ink)}
+label{display:grid;gap:4px;color:var(--mut);font-size:14px}
+#air{position:sticky;top:0;z-index:2;background:#14213d;color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px}
+#air span{font-weight:700;margin-right:6px}
+#air button{background:#24345a;color:#fff;border-color:#3a4c78}
+#air button.on{background:#ffd23f;color:#14213d;border-color:#ffd23f}
+#air button.alarm{background:var(--red);border-color:var(--red)}
+#air button.alarm.on{animation:bl 1s infinite}
+@keyframes bl{50%{background:#7a000b}}
+#conn{margin-left:auto;font-size:14px;opacity:.8}
+#air #upBtn{font-weight:500}#air #upBtn.new{background:#ffd23f;color:#14213d;border-color:#ffd23f;font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;padding:16px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+#pv{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#000}
+#pv iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pan{display:none;gap:12px}.pan.on{display:grid}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;padding:2px 4px}
+td{padding:3px 4px}
+td:first-child{width:28px;font-weight:700;text-align:center}
+td.pl{width:36px;text-align:center;font-weight:700;color:var(--blue)}
+.tm{width:110px}
+h2{margin:0 0 10px;font-size:18px}
+.hint{color:var(--mut);font-size:14px;margin:0}
+.big{font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue)}
+.qs{display:flex;align-items:center;gap:8px;font-weight:700}
+#qDot{width:12px;height:12px;border-radius:50%;background:#c8102e}
+#qDot.ok{background:#2a9d3a}
+.qh{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;font-size:18px}
+#hLanes td{padding:8px 4px;border-bottom:1px solid var(--line)}
+#hLanes tr.p1{background:#fff6d6}
+</style>
+</head>
+<body>
+<div id="air">
+  <span>На табло:</span>
+  <button data-m="results">Результати</button>
+  <button data-m="flag">Прапор</button>
+  <button data-m="pool">Басейн</button>
+  <button data-m="warmup">Розминка</button>
+  <button data-m="blank">Чорний екран</button>
+  <button data-m="alert" class="alarm" id="alarmBtn">Тривога</button>
+  <button id="fsBtn" title="Табло на весь екран другого монітора">Повний екран: увімк.</button>
+  <span id="conn">з'єднання…</span>
+  <button id="upBtn" title="Перевірити й встановити нову версію програми">Оновити програму</button>
+</div>
+<main>
+  <section class="card">
+    <h2>Що зараз на табло</h2>
+    <div id="pv"><iframe src="board.html" title="Попередній перегляд табло" tabindex="-1"></iframe></div>
+    <p class="hint" style="margin-top:8px">Кнопка «Повний екран» вгорі розгортає табло на другий монітор без рамки й кнопок. Щоб вийти з повного екрана, натисніть її ще раз або клацніть на табло й натисніть Esc.</p>
+  </section>
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button data-t="results" class="on">Результати</button><button data-t="flag">Прапор</button><button data-t="pool">Басейн</button><button data-t="warmup">Розминка</button><button data-t="alert">Тривога</button><button data-t="conn">Підключення</button>
+    </div>
+
+    <div class="pan on" id="p-results">
+      <fieldset><legend>Склад запливу з бази</legend>
+        <div class="g4">
+          <label>Сесія<select id="sSes"></select></label>
+          <label>№ програми<select id="sProg"></select></label>
+          <label>Дисципліна<output id="sDisc" class="ro">—</output></label>
+          <label>Заплив<select id="sHeat"></select></label>
+        </div>
+        <div class="btns"><button class="pri" id="sShow">Показати склад на табло</button><button id="sNext">Наступний заплив</button></div>
+        <p class="hint" id="sRes">Списки заповнюються лише тим, що є в підключеній базі.</p>
+      </fieldset>
+      <div class="qs"><span id="qDot"></span><span id="qStat">Quantum: немає даних</span></div>
+      <div class="qh"><div><div class="hint">Дистанція</div><b id="hEvent"></b></div><div><div class="hint">Заплив</div><b id="hHeat"></b></div><div><div class="hint">Час</div><b id="hRun"></b></div></div>
+      <table>
+        <thead><tr><th>Дор.</th><th>Прізвище Ім'я</th><th>Клуб</th><th>Проміжний</th><th>Коло</th><th>Час</th><th>Місце</th></tr></thead>
+        <tbody id="hLanes"></tbody>
+      </table>
+      <p class="hint">Тут лише перегляд. Старт, біжучий час, дотики й результати приходять від Quantum, склад запливу з бази Meet Manager.</p>
+    </div>
+
+    <div class="pan" id="p-flag">
+      <label>Напис на прапорі (необов'язково)<input id="fText" placeholder="Наприклад: Хвилина мовчання"></label>
+      <div class="btns"><button class="pri" data-show="flag">Вивести на табло</button></div>
+    </div>
+
+    <div class="pan" id="p-pool">
+      <label>Назва змагань<input id="pTitle"></label>
+      <label>Басейн<input id="pName"></label>
+      <div class="g2">
+        <label>Параметри<input id="pDetails" placeholder="25 м · 8 доріжок"></label>
+        <label>Температура води, °C<input id="pWater"></label>
+      </div>
+      <label>Додатковий текст<input id="pText"></label>
+      <div class="btns"><button class="pri" data-show="pool">Вивести на табло</button><button id="pFromDb">Взяти з бази .mdb</button></div>
+      <p class="hint" id="pHint">Назва змагань, місце й довжина басейну підтягуються з бази Meet Manager під час підключення. Будь-яке поле можна виправити вручну.</p>
+    </div>
+
+    <div class="pan" id="p-warmup">
+      <div class="big" id="wLeft">—</div>
+      <div class="g2">
+        <label>Тривалість, хв<input id="wMin" type="number" min="1" value="15"></label>
+        <label>Або до часу<input id="wUntil" type="time"></label>
+      </div>
+      <label>Текст під таймером<input id="wText"></label>
+      <div class="btns">
+        <button class="pri" id="wGo">Почати розминку</button>
+        <button id="wPlus">+1 хв</button><button id="wMinus">−1 хв</button>
+        <button id="wStop">Скинути</button>
+      </div>
+    </div>
+
+    <div class="pan" id="p-conn">
+      <fieldset><legend>Пульт Quantum (COM-порт)</legend>
+        <div class="row3">
+          <label>Порт<select id="cPort"></select></label>
+          <label>Швидкість<select id="cBaud"><option>1200</option><option>2400</option><option>4800</option><option selected>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label>
+          <label>Формат<select id="cFmt"><option>8N1</option><option>7E1</option><option>8E1</option><option>8O1</option></select></label>
+        </div>
+        <div class="btns"><button id="cRefresh">Оновити список</button><button class="pri" id="cConnect">Підключитись</button><button id="cDisc">Відключитись</button></div>
+        <div>Стан: <span class="st" id="cStat">не підключено</span></div>
+        <pre id="raw" aria-label="Сирі дані з порту"></pre>
+      </fieldset>
+      <fieldset><legend>База Meet Manager (.mdb)</legend>
+        <label>Файл бази<input id="mPath" placeholder="C:\Meet Manager\змагання.mdb"></label>
+        <label>Пароль бази (якщо є)<input id="mPw" type="password" autocomplete="off"></label>
+        <div class="btns"><button id="mBrowse">Огляд…</button><button class="pri" id="mOpen">Підключити базу</button></div>
+        <div>Стан: <span class="st" id="mStat">не підключено</span></div>
+        <p class="hint">Після підключення сесії, дисципліни й запливи з'являться на вкладці «Результати».</p>
+      </fieldset>
+      <p class="hint">Вибір порту й бази запам'ятовується: при наступному запуску програма підключиться сама.</p>
+    </div>
+
+    <div class="pan" id="p-alert">
+      <label>Текст повідомлення<input id="aText"></label>
+      <div class="btns"><button class="red" id="aGo">Оголосити тривогу</button><button id="aEnd">Відбій тривоги</button></div>
+      <p class="hint" id="aInfo">Після відбою табло повернеться до попереднього екрана.</p>
+    </div>
+  </section>
+</main>
+<script>
+{
+let S=null;
+const $=id=>document.getElementById(id);
+const LOCAL=!!window.SB_LOCAL;
+const merge=(d,s)=>{for(const k in s){if(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])&&d[k]&&typeof d[k]==='object')merge(d[k],s[k]);else d[k]=s[k]}};
+const toBoard=()=>{try{document.querySelector('#pv iframe').contentWindow.postMessage({sbState:S},'*')}catch(e){}};
+const send=p=>{if(LOCAL){merge(S,JSON.parse(JSON.stringify(p)));fill();toBoard();return Promise.resolve()}
+  return fetch('/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})};
+const fmt=ms=>{if(ms==null)return'';const t=Math.max(0,ms)/1000,m=Math.floor(t/60),s=(t%60).toFixed(2).padStart(5,'0');return m?`${m}:${s}`:s};
+const parseT=v=>{v=String(v).trim().replace(',','.');if(!v)return null;const p=v.split(':');const s=p.length>1?(+p[0])*60+(+p[1]):+p[0];return isFinite(s)?Math.round(s*1000):null};
+const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
+const timers=[];const clearT=()=>{timers.forEach(clearTimeout);timers.length=0};
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* заповнення форм із стану (не чіпаємо поле, в якому оператор пише) */
+function setv(id,v){const e=$(id);if(document.activeElement!==e)e.value=v??''}
+function fill(){
+  const H=S.heat;$('hEvent').textContent=H.event||'—';$('hHeat').textContent=H.heat||'—';
+  const res=H.phase!=='list';
+  $('hLanes').innerHTML=Array.from({length:8},(_,i)=>{const l=(H.lanes||[]).find(x=>x.lane===i+1)||{};const f=res&&l.time!=null,sp=res?(l.splits||[]):[],ls=sp[sp.length-1],pv=sp[sp.length-2];
+    return `<tr class="${f&&l.place===1?'p1':''}"><td>${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.club)}</td><td>${ls?esc(ls.dist?ls.dist+' м  ':'')+fmt(ls.time):''}</td><td>${f&&ls?fmt(l.time-ls.time):ls&&pv?fmt(ls.time-pv.time):''}</td><td>${f?fmt(l.time):''}</td><td class="pl">${f&&l.place?esc(l.place):''}</td></tr>`}).join('');
+  const Q=S.quantum||{};$('qDot').classList.toggle('ok',!!Q.connected);
+  $('qStat').textContent=Q.connected?'Quantum: дані надходять'+(Q.sim?' (імітація)':''):'Quantum: немає зв\'язку';
+  setv('fText',S.flag.text);
+  setv('pTitle',S.pool.title);setv('pName',S.pool.name);setv('pDetails',S.pool.details);setv('pWater',S.pool.water);setv('pText',S.pool.text);
+  setv('wText',S.warmup.text);setv('aText',S.alert.text);
+  document.querySelectorAll('#air button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+  const fs=S.board?.fullscreen??true;$('fsBtn').textContent='Повний екран: '+(fs?'увімк.':'вимк.');$('fsBtn').classList.toggle('on',fs);
+  fillConn();
+}
+
+/* події */
+let deb;const later=f=>{clearTimeout(deb);deb=setTimeout(f,300)};
+const bind=(id,fn)=>$(id).addEventListener('input',()=>later(()=>send(fn($(id).value))));
+bind('fText',v=>({flag:{text:v}}));
+for(const[k,id]of[['title','pTitle'],['name','pName'],['details','pDetails'],['water','pWater'],['text','pText']])bind(id,v=>({pool:{[k]:v}}));
+bind('wText',v=>({warmup:{text:v}}));bind('aText',v=>({alert:{text:v}}));
+
+function show(m){
+  if(m==='alert')return S.mode==='alert'?endAlert():startAlert();
+  const p={mode:m};if(S.mode==='alert')p.alert={since:null};send(p);
+}
+function startAlert(){if(S.mode!=='alert')send({mode:'alert',prevMode:S.mode,alert:{since:Date.now(),text:$('aText').value}})}
+document.querySelectorAll('#air button[data-m]').forEach(b=>b.onclick=()=>{show(b.dataset.m);tab(b.dataset.m==='blank'?null:b.dataset.m)});
+document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>show(b.dataset.show));
+function tab(t){if(!t)return;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.pan').forEach(p=>p.classList.toggle('on',p.id==='p-'+t))}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+/* імітація Quantum лише для демо в браузері */
+function simQuantum(){
+  const N=['Коваленко Андрій','Мельник Денис','Шевчук Тарас','Бондар Ілля','Ткаченко Максим','Кравець Олексій','Савчук Роман','Олійник Марко'].sort(()=>Math.random()-.5);
+  const C=['Надія','ДЮСШ-2','Академія','Синергія','Дельфін','Олімп'];
+  const lanes=N.map((n,i)=>({lane:i+1,name:n,club:C[i%C.length],time:null,place:null,splits:[]}));
+  const SKIP=25000,JUMP=20000;/* демо: годинник стартує з 0:25 і після 50 м перескакує ближче до фінішу */
+  send({quantum:{connected:true,sim:true},heat:{event:'100 м вільний стиль – чоловіки',heat:(S.heat.heat||0)%9+1,phase:'list',start:null,stopped:null,lanes}});
+  timers.push(setTimeout(()=>{
+    const t0=Date.now()-SKIP;send({heat:{phase:'race',start:t0}});
+    const spl=lanes.map(l=>({lane:l.lane,time:SKIP+2000+Math.round(Math.random()*4000)}));
+    spl.forEach(s=>timers.push(setTimeout(()=>{lanes.find(l=>l.lane===s.lane).splits=[{dist:50,time:s.time}];send({heat:{lanes}})},s.time-SKIP)));
+    const fin=spl.map(s=>({lane:s.lane,time:s.time*2+1000+Math.round(Math.random()*2500)})).sort((a,b)=>a.time-b.time);
+    timers.push(setTimeout(()=>send({heat:{start:t0-JUMP}}),7000));
+    fin.forEach((f,k)=>timers.push(setTimeout(()=>{
+      const cur=lanes.find(l=>l.lane===f.lane);cur.time=f.time;cur.place=k+1;
+      send({heat:{lanes,...(k===fin.length-1?{phase:'result',stopped:f.time}:{})}});
+      if(k===fin.length-1)timers.push(setTimeout(simQuantum,8000));
+    },f.time-SKIP-JUMP)));
+  },6000));
+}
+$('hRun').textContent='—';
+setInterval(()=>{if(!S)return;const H=S.heat;$('hRun').textContent=H.phase==='race'&&H.start?fmt(Date.now()-H.start).slice(0,-1):H.phase==='result'&&H.stopped!=null?fmt(H.stopped):'—'},100);
+
+/* розминка */
+$('wGo').onclick=()=>{let end;const u=$('wUntil').value;
+  if(u){const[h,m]=u.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);end=d.getTime()}
+  else end=Date.now()+(+$('wMin').value||15)*60000;
+  send({mode:'warmup',warmup:{end,text:$('wText').value}})};
+$('wPlus').onclick=()=>S.warmup.end&&send({warmup:{end:S.warmup.end+60000}});
+$('wMinus').onclick=()=>S.warmup.end&&send({warmup:{end:S.warmup.end-60000}});
+$('wStop').onclick=()=>send({warmup:{end:null}});
+
+/* тривога */
+$('aGo').onclick=startAlert;
+function endAlert(){if(S.mode==='alert')send({mode:S.prevMode&&S.prevMode!=='alert'?S.prevMode:'results',alert:{since:null}})}
+$('aEnd').onclick=endAlert;
+
+/* підключення */
+const MOCK={'/api/ports':{ports:[{device:'COM3',desc:'USB Serial Port (демо)'},{device:'COM4',desc:'Prolific USB-to-Serial (демо)'}]},
+  '/api/serial/connect':{ok:true},'/api/serial/disconnect':{ok:true},'/api/raw':{text:'У демо в браузері порт недоступний. У програмі на Windows тут будуть сирі дані від Quantum.'},
+  '/api/mdb/browse':{path:'C:\\Meet Manager\\demo.mdb'},'/api/mdb/open':{ok:false,error:'У демо в браузері справжня база недоступна, списки на вкладці «Результати» заповнено прикладом'},
+  '/api/mdb/tree':{sessions:['Сесія 1 · Ранок','Сесія 2 · Вечір'],events:[{no:1,session:'Сесія 1 · Ранок',disc:'100 м вільний стиль – жінки',heats:[1,2,3]},{no:2,session:'Сесія 1 · Ранок',disc:'100 м вільний стиль – чоловіки',heats:[1,2,3,4]},{no:3,session:'Сесія 1 · Ранок',disc:'200 м комплексне плавання – жінки',heats:[1,2]},{no:4,session:'Сесія 1 · Ранок',disc:'200 м комплексне плавання – чоловіки',heats:[1,2]},{no:5,session:'Сесія 2 · Вечір',disc:'50 м батерфляй – жінки',heats:[1,2]},{no:6,session:'Сесія 2 · Вечір',disc:'50 м батерфляй – чоловіки',heats:[1,2,3]}]}};
+function mockShow(b){clearT();const ev=MOCK['/api/mdb/tree'].events.find(e=>e.no===b.event)||{};
+  const N=['Коваленко Андрій','Мельник Денис','Шевчук Тарас','Бондар Ілля','Ткаченко Максим','Кравець Олексій','Савчук Роман','Олійник Марко'].sort(()=>Math.random()-.5),C=['Надія','ДЮСШ-2','Академія','Синергія','Дельфін','Олімп'];
+  const lanes=N.map((n,i)=>({lane:i+1,name:n,club:C[i%C.length],time:null,place:null,splits:[]}));
+  send({mode:'results',quantum:{connected:false,sim:false},heat:{event:ev.disc||'',heat:b.heat,phase:'list',start:null,stopped:null,lanes}});return{ok:true,count:8}}
+async function api(path,body){
+  if(LOCAL){if(path==='/api/mdb/show')return mockShow(body);return MOCK[path]||{}}
+  try{const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return await r.json()}catch(e){return{error:'Немає зв\'язку з програмою'}}
+}
+async function loadPorts(){const r=await api('/api/ports');const sel=$('cPort'),cur=S?.conn?.cfg?.port||sel.value;
+  sel.innerHTML=(r.ports||[]).map(p=>`<option value="${esc(p.device)}">${esc(p.device)} · ${esc(p.desc)}</option>`).join('')||'<option value="">Портів не знайдено</option>';
+  if(cur)sel.value=cur;if(r.error)$('cStat').textContent=r.error}
+$('cRefresh').onclick=loadPorts;
+$('cConnect').onclick=async()=>{$('cStat').textContent='підключаюсь…';const r=await api('/api/serial/connect',{port:$('cPort').value,baud:+$('cBaud').value,format:$('cFmt').value});
+  if(LOCAL){$('cStat').textContent='демо: підключено до '+$('cPort').value;$('cStat').className='st ok'}else if(!r.ok){$('cStat').textContent=r.error||'помилка';$('cStat').className='st bad'}};
+$('cDisc').onclick=()=>api('/api/serial/disconnect',{});
+$('pFromDb').onclick=async()=>{const r=await api('/api/pool/from-mdb',{});$('pHint').textContent=r.ok?'Дані оновлено з бази.':(LOCAL?'У демо в браузері база недоступна.':'Спершу підключіть базу на вкладці «Підключення».')};
+$('mBrowse').onclick=async()=>{const r=await api('/api/mdb/browse',{});if(r.path)$('mPath').value=r.path};
+$('mOpen').onclick=async()=>{$('mStat').textContent='відкриваю…';const r=await api('/api/mdb/open',{path:$('mPath').value,password:$('mPw').value});
+  $('mStat').textContent=r.ok?(r.info||'підключено'):(r.error||'помилка');$('mStat').className='st '+(r.ok?'ok':'bad');loadTree()};
+/* вибір з бази: сесія → дисципліна → № програми → заплив */
+let TREE={sessions:[],events:[]};
+const opts=(sel,list,keep)=>{const v=keep??sel.value;sel.innerHTML=list.map(([val,txt])=>`<option value="${esc(val)}">${esc(txt)}</option>`).join('');if(list.some(([x])=>String(x)===String(v)))sel.value=v};
+function cascade(level){
+  if(level<=0)opts($('sSes'),TREE.sessions.map(s=>[s,s]));
+  const ev1=TREE.events.filter(e=>e.session===$('sSes').value);
+  if(level<=2)opts($('sProg'),ev1.map(e=>[e.no,'№ '+e.no]));
+  const ev3=ev1.find(e=>String(e.no)===$('sProg').value);
+  $('sDisc').textContent=ev3?ev3.disc:'—';
+  if(level<=3)opts($('sHeat'),(ev3?ev3.heats:[]).map(h=>[h,'Заплив '+h]));
+  $('sRes').textContent=TREE.events.length?'Списки заповнюються лише тим, що є в підключеній базі.':'База не підключена або в ній немає запливів. Підключіть її на вкладці «Підключення».';
+}
+async function loadTree(){TREE=await api('/api/mdb/tree');if(!TREE||!TREE.events)TREE={sessions:[],events:[]};cascade(0)}
+$('sSes').onchange=()=>cascade(1);$('sProg').onchange=()=>cascade(3);
+$('sShow').onclick=async()=>{const r=await api('/api/mdb/show',{event:+$('sProg').value,heat:+$('sHeat').value});
+  $('sRes').textContent=r.ok?`Виведено на табло: № ${$('sProg').value}, заплив ${$('sHeat').value} (спортсменів: ${r.count}).`:'Не вдалося вивести склад.'};
+$('sNext').onclick=()=>{const s=$('sHeat');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;}else{const p=$('sProg');if(p.selectedIndex<p.options.length-1){p.selectedIndex++;cascade(3)}else{const d=$('sSes');if(d.selectedIndex<d.options.length-1){d.selectedIndex++;cascade(1)}}}$('sShow').click()};
+/* повний екран табло */
+$('fsBtn').onclick=()=>{const on=!(S.board?.fullscreen??true);if(LOCAL){send({board:{fullscreen:on}});return}api('/api/board/fullscreen',{on})};
+function fillConn(){const C=S.conn||{},se=C.serial||{},md=C.mdb||{},cfg=C.cfg||{};if(LOCAL)return;
+  $('cStat').textContent=se.open?(se.receiving?`підключено до ${se.port}, дані надходять (${se.bytes} байт)`:`порт ${se.port} відкрито, даних поки немає (${se.bytes} байт)`):(se.error||'не підключено');
+  $('cStat').className='st '+(se.open?(se.receiving?'ok':''):(se.error?'bad':''));
+  if(md.path){$('mStat').textContent=md.ok?md.info:(md.error||'');$('mStat').className='st '+(md.ok?'ok':'bad')}
+  if(cfg.mdb&&!$('mPath').value)$('mPath').value=cfg.mdb;
+  if(cfg.baud&&document.activeElement!==$('cBaud'))$('cBaud').value=cfg.baud;if(cfg.format&&document.activeElement!==$('cFmt'))$('cFmt').value=cfg.format}
+setInterval(async()=>{if(!$('p-conn').classList.contains('on'))return;const r=await api('/api/raw');const el=$('raw');const atEnd=el.scrollTop+el.clientHeight>=el.scrollHeight-10;el.textContent=r.text||'';if(atEnd)el.scrollTop=el.scrollHeight},1000);
+loadPorts();loadTree();
+if(location.hash.length>1&&$('p-'+location.hash.slice(1)))tab(location.hash.slice(1));
+
+/* оновлення програми */
+let upState=null;
+$('upBtn').onclick=async()=>{const b=$('upBtn');
+  if(LOCAL){b.textContent='У демо оновлення не потрібне';return}
+  if(upState&&upState.newer){b.disabled=true;b.textContent='Завантажую оновлення…';const r=await api('/api/update/apply',{});
+    b.textContent=r.ok?'Встановлено, перезапуск…':(r.error||'Помилка оновлення');b.disabled=false;upState=null;return}
+  b.textContent='Перевіряю…';upState=await api('/api/update/check');
+  if(!upState.ok){b.textContent=upState.error||'Не вдалося перевірити';b.title=upState.error||'';upState=null}
+  else if(upState.newer){b.textContent=`Встановити версію ${upState.remote}`;b.classList.add('new')}
+  else b.textContent=`Остання версія (${upState.local})`};
+
+/* таймер у пульті */
+setInterval(()=>{if(!S)return;const W=S.warmup;$('wLeft').textContent=W.end?(W.end>Date.now()?'Залишилось '+mmss(W.end-Date.now()):'Розминку завершено'):'—';
+  $('aInfo').textContent=S.alert.since?`Тривога з ${new Date(S.alert.since).toTimeString().slice(0,5)}. Після відбою табло повернеться до попереднього екрана.`:'Після відбою табло повернеться до попереднього екрана.'},500);
+
+/* масштаб прев'ю */
+const pv=$('pv'),fr=pv.querySelector('iframe');const ro=new ResizeObserver(()=>fr.style.transform=`scale(${pv.clientWidth/1920})`);ro.observe(pv);
+
+let VER=null;
+function connect(){if(LOCAL){S=JSON.parse(JSON.stringify(window.SB_DEFAULT));$('conn').textContent='демо в браузері';fill();const f=document.querySelector('#pv iframe');f.addEventListener('load',toBoard);toBoard();simQuantum();return}
+  const es=new EventSource('/events');
+  es.onopen=()=>$('conn').textContent='з\'єднано';
+  es.onmessage=e=>{S=JSON.parse(e.data);if(S.version){if(VER&&VER!==S.version){location.reload();return}VER=S.version}fill()};
+  es.onerror=()=>{$('conn').textContent='немає з\'єднання з програмою';es.close();setTimeout(connect,2000)}}
+connect();
+}
+</script>
+</body>
+</html>

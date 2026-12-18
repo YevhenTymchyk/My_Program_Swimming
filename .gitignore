@@ -1,0 +1,7 @@
+config.json
+state.json
+schema.txt
+restart.flag
+captures/
+__pycache__/
+*.new
