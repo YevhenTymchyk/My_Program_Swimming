@@ -235,12 +235,16 @@ class MeetDB:
             sid = g(se, "swimsessionid")
             num = g(se, "sessionnumber", "number", "sortcode")
             nm = str(g(se, "name", default="") or "").strip()
-            when = g(se, "starttime", "daytime", "sessiondate", "startdate")
+            day, tm = g(se, "startdate"), g(se, "daytime", "starttime")
             label = f"Сесія {num}" if num is not None else "Сесія"
+            if hasattr(day, "strftime") and day.year > 1900:
+                d = day.strftime("%d.%m")
+                if d not in nm:
+                    label += f" · {d}"
             if nm:
                 label += f" · {nm}"
-            if hasattr(when, "strftime"):
-                label += when.strftime(" · %d.%m %H:%M")
+            if hasattr(tm, "strftime"):
+                label += tm.strftime(" · %H:%M")
             try:
                 order = int(num)
             except (TypeError, ValueError):
@@ -301,17 +305,27 @@ class MeetDB:
         elif glob:
             kv = {k: v for k, v in glob[0].items()}
 
+        # SPLASH: налаштування змагань у записі MEETVALUES, рядки виду КЛЮЧ=ТИП;значення
+        mv = {}
+        raw = kv.get("meetvalues")
+        if raw:
+            for line in str(raw).replace("\r", "").split("\n"):
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    mv[k.strip().upper()] = v.split(";", 1)[1].strip() if ";" in v else v.strip()
+
         def fuzzy(*parts_list):
             for parts in parts_list:
                 for k, v in kv.items():
                     if v not in (None, "") and all(p in k for p in parts) and len(str(v)) < 200:
                         return str(v).strip()
             return ""
-        course = fuzzy(("course",)).upper()
-        length = "50 м" if course in ("1", "LCM", "L") else "25 м" if course in ("2", "SCM", "S") else ""
-        lanes = fuzzy(("lanemax",), ("lane", "count"), ("lanes",))
-        meet["title"] = fuzzy(("meet", "name"), ("meetname",), ("competition",))
-        meet["name"] = fuzzy(("pool", "name"), ("city",), ("place",), ("location",))
+        course = (mv.get("COURSE") or fuzzy(("course",))).upper()
+        length = "50 м" if course in ("1", "LCM", "L") else "25 м" if course in ("2", "3", "SCM", "S") else ""
+        lanes = mv.get("LANEMAX") or fuzzy(("lanemax",))
+        meet["title"] = mv.get("NAME") or mv.get("NAMEEN") or fuzzy(("meet", "name"))
+        place = [x for x in (mv.get("FACILITYNAME"), mv.get("CITY")) if x]
+        meet["name"] = ", ".join(place) or fuzzy(("city",))
         meet["details"] = " · ".join(x for x in (length, f"{lanes} доріжок" if lanes else "") if x)
         self.meet = meet
         self.info = (f"SPLASH: подій {len(self.events)}, спортсменів {len(aths)}, клубів {len(clubs)}, "
