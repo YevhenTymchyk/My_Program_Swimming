@@ -101,7 +101,7 @@ h2{margin:0 0 10px;font-size:18px}
       <div class="qs"><span id="qDot"></span><span id="qStat">Quantum: немає даних</span></div>
       <div class="qh"><div><div class="hint">Дистанція</div><b id="hEvent"></b></div><div><div class="hint">Заплив</div><b id="hHeat"></b></div><div><div class="hint">Час</div><b id="hRun"></b></div></div>
       <table>
-        <thead><tr><th>Дор.</th><th>Прізвище Ім'я</th><th>Клуб</th><th>Проміжний</th><th>Коло</th><th>Час</th><th>Місце</th></tr></thead>
+        <thead><tr><th>Дор.</th><th>Прізвище Ім'я</th><th>Клуб</th><th>Реакція</th><th>Проміжний</th><th>Відрізок</th><th>Час</th><th>Місце</th></tr></thead>
         <tbody id="hLanes"></tbody>
       </table>
       <p class="hint">Тут лише перегляд. Старт, біжучий час, дотики й результати приходять від Quantum, склад запливу з бази Meet Manager.</p>
@@ -180,6 +180,7 @@ const parseT=v=>{v=String(v).trim().replace(',','.');if(!v)return null;const p=v
 const mmss=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`};
 const timers=[];const clearT=()=>{timers.forEach(clearTimeout);timers.length=0};
 
+const ST={DSQ:'Дискв.',DNS:'Не старт.',DNF:'Не фін.'};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* заповнення форм із стану (не чіпаємо поле, в якому оператор пише) */
@@ -188,7 +189,7 @@ function fill(){
   const H=S.heat;$('hEvent').textContent=H.event||'—';$('hHeat').textContent=H.heat||'—';
   const res=H.phase!=='list';
   $('hLanes').innerHTML=Array.from({length:8},(_,i)=>{const l=(H.lanes||[]).find(x=>x.lane===i+1)||{};const f=res&&l.time!=null,sp=res?(l.splits||[]):[],ls=sp[sp.length-1],pv=sp[sp.length-2];
-    return `<tr class="${f&&l.place===1?'p1':''}"><td>${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.club)}</td><td>${ls?esc(ls.dist?ls.dist+' м  ':'')+fmt(ls.time):''}</td><td>${f&&ls?fmt(l.time-ls.time):ls&&pv?fmt(ls.time-pv.time):''}</td><td>${f?fmt(l.time):''}</td><td class="pl">${f&&l.place?esc(l.place):''}</td></tr>`}).join('');
+    return `<tr class="${f&&l.place===1?'p1':''}"><td>${i+1}</td><td>${esc(l.name)}</td><td>${esc(l.club)}</td><td>${res&&l.reaction!=null?(l.reaction/1000).toFixed(2):''}</td><td>${ls?esc(ls.dist?ls.dist+' м  ':'')+fmt(ls.time):''}</td><td>${f&&ls?fmt(l.time-ls.time):ls&&pv?fmt(ls.time-pv.time):''}</td><td>${res&&H.phase==='result'&&ST[l.status]?ST[l.status]:f?fmt(l.time):''}</td><td class="pl">${f&&l.place?esc(l.place):''}</td></tr>`}).join('');
   const Q=S.quantum||{};$('qDot').classList.toggle('ok',!!Q.connected);
   $('qStat').textContent=Q.connected?'Quantum: дані надходять'+(Q.sim?' (імітація)':''):'Quantum: немає зв\'язку';
   setv('fText',S.flag.text);
@@ -223,16 +224,21 @@ function simQuantum(){
   const lanes=N.map((n,i)=>({lane:i+1,name:n,club:C[i%C.length],time:null,place:null,splits:[]}));
   const SKIP=25000,JUMP=20000;/* демо: годинник стартує з 0:25 і після 50 м перескакує ближче до фінішу */
   send({quantum:{connected:true,sim:true},heat:{event:'100 м вільний стиль – чоловіки',heat:(S.heat.heat||0)%9+1,phase:'list',start:null,stopped:null,lanes}});
+  const dns=lanes[7],dsq=lanes[2];dns.status='DNS';/* демо: на 8-й доріжці не стартував, на 3-й дискваліфікація (видно лише в офіційних результатах) */
   timers.push(setTimeout(()=>{
     const t0=Date.now()-SKIP;send({heat:{phase:'race',start:t0}});
-    const spl=lanes.map(l=>({lane:l.lane,time:SKIP+2000+Math.round(Math.random()*4000)}));
+    const swim=lanes.filter(l=>l!==dns);
+    timers.push(setTimeout(()=>{swim.forEach(l=>l.reaction=550+Math.round(Math.random()*300));send({heat:{lanes}})},600));
+    const spl=swim.map(l=>({lane:l.lane,time:SKIP+2500+Math.round(Math.random()*4000)}));
     spl.forEach(s=>timers.push(setTimeout(()=>{lanes.find(l=>l.lane===s.lane).splits=[{dist:50,time:s.time}];send({heat:{lanes}})},s.time-SKIP)));
     const fin=spl.map(s=>({lane:s.lane,time:s.time*2+1000+Math.round(Math.random()*2500)})).sort((a,b)=>a.time-b.time);
-    timers.push(setTimeout(()=>send({heat:{start:t0-JUMP}}),7000));
+    timers.push(setTimeout(()=>send({heat:{start:t0-JUMP}}),8000));
     fin.forEach((f,k)=>timers.push(setTimeout(()=>{
       const cur=lanes.find(l=>l.lane===f.lane);cur.time=f.time;cur.place=k+1;
-      send({heat:{lanes,...(k===fin.length-1?{phase:'result',stopped:f.time}:{})}});
-      if(k===fin.length-1)timers.push(setTimeout(simQuantum,8000));
+      const last=k===fin.length-1;
+      if(last){dsq.status='DSQ';let p=0;[...lanes].filter(l=>l.time!=null&&!l.status).sort((x,y)=>x.time-y.time).forEach(l=>l.place=++p);dsq.place=null}
+      send({heat:{lanes,...(last?{phase:'result',stopped:f.time}:{})}});
+      if(last)timers.push(setTimeout(simQuantum,9000));
     },f.time-SKIP-JUMP)));
   },6000));
 }
