@@ -186,6 +186,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 /* заповнення форм із стану (не чіпаємо поле, в якому оператор пише) */
 function setv(id,v){const e=$(id);if(document.activeElement!==e)e.value=v??''}
 function fill(){
+  followHeat();
   const H=S.heat;$('hEvent').textContent=H.event||'—';$('hHeat').textContent=H.heat||'—';
   const res=H.phase!=='list';
   $('hLanes').innerHTML=Array.from({length:8},(_,i)=>{const l=(H.lanes||[]).find(x=>x.lane===i+1)||{};const f=res&&l.time!=null,sp=res?(l.splits||[]):[],ls=sp[sp.length-1],pv=sp[sp.length-2];
@@ -297,11 +298,16 @@ function cascade(level,reset){const k=reset?'':undefined;
   if(level<=3)opts($('sHeat'),(ev3?ev3.heats:[]).map(h=>[h,'Заплив '+h]),k);
   $('sRes').textContent=TREE.events.length?'Списки заповнюються лише тим, що є в підключеній базі.':'База не підключена або в ній немає запливів. Підключіть її на вкладці «Підключення».';
 }
-async function loadTree(){TREE=await api('/api/mdb/tree');if(!TREE||!TREE.events)TREE={sessions:[],events:[]};cascade(0)}
+async function loadTree(){TREE=await api('/api/mdb/tree');if(!TREE||!TREE.events)TREE={sessions:[],events:[]};cascade(0);lastQ='';if(S)followHeat()}
 $('sSes').onchange=()=>cascade(1,true);$('sProg').onchange=()=>cascade(3,true);
 $('sShow').onclick=async()=>{const r=await api('/api/mdb/show',{event:+$('sProg').value,heat:+$('sHeat').value});
   $('sRes').textContent=r.ok?`Виведено на табло: № ${$('sProg').value}, заплив ${$('sHeat').value} (спортсменів: ${r.count}).`:(r.error||'Не вдалося вивести склад.')};
 $('sNext').onclick=()=>{const s=$('sHeat');if(s.selectedIndex<s.options.length-1){s.selectedIndex++;}else{const p=$('sProg');if(p.selectedIndex<p.options.length-1){p.selectedIndex++;cascade(3,true)}else{const d=$('sSes');if(d.selectedIndex<d.options.length-1){d.selectedIndex++;cascade(1,true)}}}$('sShow').click()};
+/* списки вибору йдуть за запливом, який зараз на табло (його перемикає Quantum або оператор) */
+let lastQ='';
+function followHeat(){const q=(S.heat||{}).qkey;if(!q||!TREE.events.length)return;const k=q.join('/');if(k===lastQ)return;lastQ=k;
+  const ev=TREE.events.find(e=>e.no===q[0]);if(!ev)return;
+  $('sSes').value=ev.session;cascade(1,true);$('sProg').value=String(ev.no);cascade(3,true);$('sHeat').value=String(q[1])}
 /* повний екран табло */
 $('fsBtn').onclick=()=>{const on=!(S.board?.fullscreen??true);if(LOCAL){send({board:{fullscreen:on}});return}api('/api/board/fullscreen',{on})};
 function fillConn(){const C=S.conn||{},se=C.serial||{},md=C.mdb||{},cfg=C.cfg||{};if(LOCAL)return;
