@@ -149,7 +149,8 @@ function renderLanes(){
     if(L.time!=null&&(ph==='result'||ph==='race')){
       /* після фінішу: позиція, останній відрізок (15 с), загальний результат */
       pl=L.place??'';tot=fmt(L.time);cls=L.place===1?' p1 fin':' fin';
-      if(last&&fresh(`${hk}|${L.lane}|fin|${L.time}`))lap=fmt(L.time-last.time);
+      /* останній відрізок світиться 10 с після фінішу доріжки, а коли фінішував останній — ще 10 с у всіх */
+      if(last&&(fresh(`${hk}|${L.lane}|fin|${L.time}`)||(ph==='result'&&fresh(`${hk}|allfin`))))lap=fmt(L.time-last.time);
     }else if(last&&fresh(`${hk}|${L.lane}|s${sp.length}|${last.time}`)){
       /* під час запливу: проміжний (час відрізка), яку дистанцію пройдено, загальний час */
       lap=fmt(last.time-(prev?prev.time:0));ds=last.dist?last.dist+' м':'';tot=fmt(last.time);
