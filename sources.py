@@ -396,8 +396,8 @@ class MeetDB:
         self.pool_len = 50 if length == "50 м" else 25 if length == "25 м" else 0
         lanes = mv.get("LANEMAX") or fuzzy(("lanemax",))
         meet["title"] = mv.get("NAME") or mv.get("NAMEEN") or fuzzy(("meet", "name"))
-        place = [x for x in (mv.get("FACILITYNAME"), mv.get("CITY")) if x]
-        meet["name"] = ", ".join(place) or fuzzy(("city",))
+        meet["name"] = mv.get("FACILITYNAME") or ""
+        meet["city"] = mv.get("CITY") or fuzzy(("city",))
         meet["details"] = " · ".join(x for x in (length, f"{lanes} доріжок" if lanes else "") if x)
         self.meet = meet
         self.info = (f"SPLASH: подій {len(self.events)}, спортсменів {len(aths)}, клубів {len(clubs)}, "

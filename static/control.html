@@ -114,7 +114,10 @@ h2{margin:0 0 10px;font-size:18px}
 
     <div class="pan" id="p-pool">
       <label>Назва змагань<input id="pTitle"></label>
-      <label>Басейн<input id="pName"></label>
+      <div class="g2">
+        <label>Басейн<input id="pName"></label>
+        <label>Місто<input id="pCity" placeholder="Полтава"></label>
+      </div>
       <div class="g2">
         <label>Параметри<input id="pDetails" placeholder="25 м · 8 доріжок"></label>
         <label>Температура води, °C<input id="pWater"></label>
@@ -194,7 +197,7 @@ function fill(){
   const Q=S.quantum||{};$('qDot').classList.toggle('ok',!!Q.connected);
   $('qStat').textContent=Q.connected?'Quantum: дані надходять'+(Q.sim?' (імітація)':''):'Quantum: немає зв\'язку';
   setv('fText',S.flag.text);
-  setv('pTitle',S.pool.title);setv('pName',S.pool.name);setv('pDetails',S.pool.details);setv('pWater',S.pool.water);setv('pText',S.pool.text);
+  setv('pTitle',S.pool.title);setv('pName',S.pool.name);setv('pCity',S.pool.city);setv('pDetails',S.pool.details);setv('pWater',S.pool.water);setv('pText',S.pool.text);
   setv('wText',S.warmup.text);setv('aText',S.alert.text);
   document.querySelectorAll('#air button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
   const fs=S.board?.fullscreen??true;$('fsBtn').textContent='Повний екран: '+(fs?'увімк.':'вимк.');$('fsBtn').classList.toggle('on',fs);
@@ -205,7 +208,7 @@ function fill(){
 let deb;const later=f=>{clearTimeout(deb);deb=setTimeout(f,300)};
 const bind=(id,fn)=>$(id).addEventListener('input',()=>later(()=>send(fn($(id).value))));
 bind('fText',v=>({flag:{text:v}}));
-for(const[k,id]of[['title','pTitle'],['name','pName'],['details','pDetails'],['water','pWater'],['text','pText']])bind(id,v=>({pool:{[k]:v}}));
+for(const[k,id]of[['title','pTitle'],['name','pName'],['city','pCity'],['details','pDetails'],['water','pWater'],['text','pText']])bind(id,v=>({pool:{[k]:v}}));
 bind('wText',v=>({warmup:{text:v}}));bind('aText',v=>({alert:{text:v}}));
 
 function show(m){

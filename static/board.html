@@ -45,9 +45,10 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 .tm.st{font-size:4.2vh;color:#ffb3b8}
 .row.fin{background:#0e2a66}
 .row.p1{background:linear-gradient(90deg,#123a85,#0e2a66);border-color:#ffd23f99}
-#results footer{display:flex;justify-content:space-between;align-items:center;gap:2vw;font-size:3.8vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
+#results footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2vw;font-size:4.6vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
 #venue{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-style:italic;font-size:4.6vh;font-weight:700}
-#results footer .clk{font-size:4.2vh;font-weight:800;color:#fff}
+#results footer .clk{justify-self:end;font-size:5.4vh;font-weight:800;color:#fff;line-height:1}
+#fPool{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-size:4.6vh;font-weight:700;text-align:center}
 #venue:not(:empty)::before{content:"";display:inline-block;width:.9vh;height:2.6vh;background:var(--coral);border-radius:.3vh;margin-right:1vw;vertical-align:-.3vh}
 /* офіційно: 1-3 золото/срібло/бронза, решта білі в червоній рамці */
 #lanes.ph-official .rk{background:#fff;color:#0a1b45;text-shadow:none;box-shadow:inset 0 0 0 .5vh var(--coral)}
@@ -94,7 +95,7 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 <section id="results" class="scr on">
   <header><div id="event"></div><div id="run"></div><div id="heat"></div></header>
   <div id="lanes"></div>
-  <footer><span id="venue"></span><span class="clk"></span></footer>
+  <footer><span id="venue"></span><span id="fPool"></span><span class="clk"></span></footer>
 </section>
 <section id="flag" class="scr"><canvas id="flagCv"></canvas><div id="flagText"></div></section>
 <section id="pool" class="scr">
@@ -177,6 +178,11 @@ function fitNames(){document.querySelectorAll('#lanes .nm').forEach(e=>{if(e.scr
   /* дуже довге прізвище — трохи зменшуємо шрифт (не менше 65%) */
   for(let k=95;k>=65&&e.scrollWidth>e.clientWidth+1;k-=5)e.style.fontSize=k+'%'})}
 addEventListener('resize',()=>{lastLanes=''});
+/* місто й басейн: окремі поля; старий формат «Басейн, Місто» теж розуміємо */
+function venue(P){let name=String(P.name||'').trim(),city=String(P.city||'').trim();
+  if(!city&&name.includes(',')){const i=name.lastIndexOf(',');city=name.slice(i+1).trim();name=name.slice(0,i).trim()}
+  city=city.replace(/^м\.\s*/,'');if(name.replace(/^м\.\s*/,'')===city)name='';
+  return {name,city}}
 function splitPlace(lanes,L){const n=L.splits.length,t=L.splits[n-1].time;
   return 1+(lanes||[]).filter(o=>o!==L&&(o.splits||[]).length>=n&&o.splits[n-1].time<t).length}
 function render(){
@@ -185,12 +191,12 @@ function render(){
   const H=S.heat||{};
   $('event').textContent=H.event||'';
   /* «Акваарена, Полтава» → «Акваарена, м. Полтава» */
-  $('venue').textContent=String((S.pool||{}).name||'').replace(/,\s*(?!м\.)([^,]+)$/,', м. $1');
+  const V=venue(S.pool||{});$('venue').textContent=V.city?'м. '+V.city:'';$('fPool').textContent=V.name;
   $('heat').textContent=[H.heat?'Заплив '+H.heat:'',{race:'',result:'Результат',official:'Результат'}[H.phase]||''].filter(Boolean).join(' · ');
   renderLanes();
   $('flagText').textContent=S.flag?.text||'';
   const P=S.pool||{};
-  $('pTitle').textContent=P.title||'';$('pName').textContent=P.name||'';$('pDet').textContent=P.details||'';
+  $('pTitle').textContent=P.title||'';{const V=venue(P);$('pName').textContent=V.name;$('pDet').textContent=[V.city&&'м. '+V.city,P.details].filter(Boolean).join(' · ')}
   $('pWater').textContent=P.water?`Температура води ${P.water}°C`:'';$('pText').textContent=P.text||'';
   $('wText').textContent=S.warmup?.text||'';$('wText').style.display=S.warmup?.text?'':'none';
   $('aText').textContent=S.alert?.text||'';
