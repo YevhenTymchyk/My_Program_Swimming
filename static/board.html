@@ -17,23 +17,23 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
   background:radial-gradient(120% 70% at 15% 0%,#1a6fd0 0%,transparent 60%),radial-gradient(90% 60% at 100% 100%,#0a5fb8 0%,transparent 65%),linear-gradient(160deg,#0b3f8f,#04163f 70%);
   color:#fff;grid-template-rows:auto 1fr auto;padding:2vh 2vw 1.2vh;gap:1.4vh}
 #results header{display:grid;grid-template-columns:1fr auto;align-items:end;line-height:1.05;padding:0 .6vw}
-#event{font-size:7vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .4vh 1.5vh #0008;letter-spacing:.01em}
+#event{font-size:7vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
 #heat{font-size:4.2vh;font-weight:500;font-style:italic;color:var(--sub);margin-top:.4vh}
-#run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;padding-left:2vw;text-shadow:0 .4vh 1.5vh #0008}
+#run{grid-row:1/3;grid-column:2;font-size:10vh;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;padding-left:2vw}
 #run.off{font-size:7vh;color:#fff;background:var(--coral);padding:.6vh 2vw;border-radius:1vh;align-self:center;text-shadow:none;font-style:italic}
 #lanes{background:linear-gradient(#2a78d6,#1b5fb8);border-radius:2.2vh;padding:1.2vh 1vw;display:grid;grid-template-rows:repeat(8,1fr);gap:.9vh;box-shadow:0 1vh 4vh #0007,inset 0 0 0 .25vh #ffffff33}
-#lanes.ph-list{--cols:8vh 2.6fr 1fr}
-#lanes.ph-race{--cols:8vh 2.5fr 1.1fr .85fr .45fr 1fr}
-#lanes.ph-result{--cols:8vh 2.2fr 1.15fr 6vh 1fr 1.1fr}
-#lanes.ph-official{--cols:8vh 5vh 2.3fr .9fr 1.2fr}
+#lanes.ph-list{--cols:8vh 2.4fr 1.3fr}
+#lanes.ph-race{--cols:8vh 2.3fr 1.35fr .85fr .45fr 1fr}
+#lanes.ph-result{--cols:8vh 2.1fr 1.35fr 6vh 1fr 1.1fr}
+#lanes.ph-official{--cols:8vh 5vh 2.2fr 1.35fr 1.2fr}
 .row{display:grid;grid-template-columns:var(--cols);align-items:stretch;gap:1.2vw;padding:0 1.4vw 0 0;background:var(--navy);border:.2vh solid var(--edge);border-radius:1vh;overflow:hidden;color:#fff;font-size:5.6vh;font-weight:500;white-space:nowrap}
 .row>*{align-self:center}
-.ln,.rk{align-self:stretch;display:grid;place-items:center;background:var(--coral);color:#fff;font-weight:700;font-size:5.6vh;text-shadow:0 .2vh .6vh #0005}
+.ln,.rk{align-self:stretch;display:grid;place-items:center;background:var(--coral);color:#fff;font-weight:800;font-size:5.6vh}
 .rk:empty{background:#ffffff14}
 .ln2{font-weight:500;opacity:.7;font-size:4.4vh;text-align:center}
-.nm{overflow:hidden;text-overflow:ellipsis;font-style:italic;font-weight:400}
-.nm b{font-weight:700}
-.cl{justify-self:start;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;font-weight:700;font-size:3.8vh;letter-spacing:.04em;padding:.3vh .8vw;border-radius:.6vh;background:#ffffff1f;border:.15vh solid #ffffff40;max-width:100%}
+.nm{overflow:hidden;text-overflow:clip;font-style:italic;font-weight:500}
+.nm b{font-weight:800}
+.cl{justify-self:start;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;font-weight:700;font-size:4.1vh;letter-spacing:.03em;padding:.3vh .8vw;border-radius:.6vh;background:#ffffff1f;border:.15vh solid #ffffff40;max-width:100%}
 .cl:empty{display:none}
 .lap{text-align:right;font-variant-numeric:tabular-nums;color:var(--sub);font-weight:700}
 .ds{text-align:left;font-size:4vh;color:var(--sub)}
@@ -46,7 +46,8 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 .row.fin{background:#0e2a66}
 .row.p1{background:linear-gradient(90deg,#123a85,#0e2a66);border-color:#ffd23f99}
 #results footer{display:flex;justify-content:space-between;align-items:center;gap:2vw;font-size:3.8vh;font-weight:700;padding:0 .6vw;font-variant-numeric:tabular-nums;color:var(--sub)}
-#venue{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-style:italic}
+#venue{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-style:italic;font-size:4.6vh;font-weight:700}
+#results footer .clk{font-size:4.2vh;font-weight:800;color:#fff}
 #venue:not(:empty)::before{content:"";display:inline-block;width:.9vh;height:2.6vh;background:var(--coral);border-radius:.3vh;margin-right:1vw;vertical-align:-.3vh}
 /* офіційно: 1-3 золото/срібло/бронза, решта білі в червоній рамці */
 #lanes.ph-official .rk{background:#fff;color:#0a1b45;text-shadow:none;box-shadow:inset 0 0 0 .5vh var(--coral)}
@@ -165,8 +166,16 @@ function renderLanes(){
   if(ok&&ok!==lastOff){lastOff=ok;enterUntil=Date.now()+2600;lastLanes=''}
   if(!ok)lastOff=null;
   if(html!==lastLanes){lastLanes=html;$('lanes').innerHTML=html}
+  fitNames();
   $('lanes').className='ph-'+ph+(ok&&Date.now()<enterUntil?' enter':'');
 }
+/* ім'я не влазить — скорочуємо до першої літери: «ПОНОМАРЕНКО Д.» */
+function fitNames(){document.querySelectorAll('#lanes .nm').forEach(e=>{if(e.scrollWidth<=e.clientWidth+1)return;
+  const b=e.querySelector('b');if(!b)return;const rest=e.textContent.slice(b.textContent.length).trim();
+  if(rest)e.innerHTML=`<b>${esc(b.textContent)}</b> ${esc(rest.split(/\s+/).map(w=>w[0]+'.').join(' '))}`;
+  /* дуже довге прізвище — трохи зменшуємо шрифт (не менше 65%) */
+  for(let k=95;k>=65&&e.scrollWidth>e.clientWidth+1;k-=5)e.style.fontSize=k+'%'})}
+addEventListener('resize',()=>{lastLanes=''});
 function splitPlace(lanes,L){const n=L.splits.length,t=L.splits[n-1].time;
   return 1+(lanes||[]).filter(o=>o!==L&&(o.splits||[]).length>=n&&o.splits[n-1].time<t).length}
 function render(){
@@ -174,7 +183,8 @@ function render(){
   document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===S.mode));
   const H=S.heat||{};
   $('event').textContent=H.event||'';
-  $('venue').textContent=(S.pool||{}).name||'';
+  /* «Акваарена, Полтава» → «Акваарена, м. Полтава» */
+  $('venue').textContent=String((S.pool||{}).name||'').replace(/,\s*(?!м\.)([^,]+)$/,', м. $1');
   $('heat').textContent=[H.heat?'Заплив '+H.heat:'',{race:'',result:'Результат',official:'Результат'}[H.phase]||''].filter(Boolean).join(' · ');
   renderLanes();
   $('flagText').textContent=S.flag?.text||'';

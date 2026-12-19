@@ -431,7 +431,9 @@ class BoardWindow:
         x, y, w, h, _ = self.mon
         args = [self.browser, f"--user-data-dir={self.prof}", "--no-first-run",
                 "--disable-features=Translate", "--autoplay-policy=no-user-gesture-required",
-                "--disable-pinch", "--overscroll-history-navigation=0", f"--window-position={x},{y}"]
+                "--disable-pinch", "--overscroll-history-navigation=0", f"--window-position={x},{y}",
+                # чіткість на LED: 1 піксель сторінки = 1 піксель табло, без кольорового ClearType
+                "--force-device-scale-factor=1", "--disable-lcd-text"]
         if self.fullscreen:
             args += ["--kiosk", "--edge-kiosk-type=fullscreen", f"{self.url}/board"]
         else:
