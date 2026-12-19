@@ -122,6 +122,13 @@ def on_quantum(ev):
             H.update({"phase": "race", "start": int(time.time() * 1000), "stopped": None})
             for l in lanes:
                 l.update({"time": None, "place": None, "splits": [], "status": "", "reaction": None})
+        elif mode == "2" and kind == "R" and lane is not None:
+            # відрив від тумбочки: «+ 0.52» (мінус — фальстарт)
+            txt = ev.get("text", "").replace(" ", "")
+            try:
+                lane["reaction"] = round(float(txt) * 1000)
+            except ValueError:
+                pass
         elif mode == "2" and kind == "I" and lane is not None and ev.get("ms") is not None:
             # проміжний час: коло × довжина басейну; зберігаємо за номером кола (дотики можуть прийти не по порядку)
             plen = mdb.pool_len or 50
