@@ -23,8 +23,8 @@ body{font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
 #run.off{font-size:7vh;color:#fff;background:var(--coral);padding:.6vh 2vw;border-radius:1vh;align-self:center;text-shadow:none;font-style:italic}
 #lanes{background:linear-gradient(#2a78d6,#1b5fb8);border-radius:2.2vh;padding:1.2vh 1vw;display:grid;grid-template-rows:repeat(8,1fr);gap:.9vh;box-shadow:0 1vh 4vh #0007,inset 0 0 0 .25vh #ffffff33}
 #lanes.ph-list{--cols:8vh 2.6fr 1fr}
-#lanes.ph-race{--cols:8vh 2.3fr .9fr 1fr .6fr 1.1fr}
-#lanes.ph-result{--cols:8vh 2.3fr .9fr 6vh 1fr 1.1fr}
+#lanes.ph-race{--cols:8vh 2.5fr 1.1fr .85fr .45fr 1fr}
+#lanes.ph-result{--cols:8vh 2.2fr 1.15fr 6vh 1fr 1.1fr}
 #lanes.ph-official{--cols:8vh 5vh 2.3fr .9fr 1.2fr}
 .row{display:grid;grid-template-columns:var(--cols);align-items:stretch;gap:1.2vw;padding:0 1.4vw 0 0;background:var(--navy);border:.2vh solid var(--edge);border-radius:1vh;overflow:hidden;color:#fff;font-size:5.6vh;font-weight:500;white-space:nowrap}
 .row>*{align-self:center}
@@ -133,10 +133,12 @@ function renderLanes(){
   let rows;
   if(ph==='official'){
     /* офіційно: порядковий номер 1-8, доріжка, ПІ, код, офіційний результат; дискваліфікації й інше внизу */
-    const ok=lanes.filter(l=>l.name&&l.time!=null&&!STATUS[l.status]).sort((a,b)=>(a.place??99)-(b.place??99)||a.time-b.time);
+    const ok=lanes.filter(l=>l.name&&l.time!=null&&!STATUS[l.status]).sort((a,b)=>a.time-b.time);
+    /* місця рахуємо заново за часом без DSQ/DNF/DNS; однаковий час — однакове місце */
+    const rank=new Map();ok.forEach((l,i)=>rank.set(l,i&&ok[i-1].time===l.time?rank.get(ok[i-1]):i+1));
     const bad=lanes.filter(l=>l.name&&!ok.includes(l));
     const empty=lanes.filter(l=>!l.name);
-    rows=[...ok,...bad,...empty].map((L,i)=>{const st=STATUS[L.status];const r=ok.includes(L)?(L.place??i+1):'';
+    rows=[...ok,...bad,...empty].map((L,i)=>{const st=STATUS[L.status];const r=ok.includes(L)?rank.get(L):'';
       const cells=[`<span class="rk${r>=1&&r<=3?' m'+r:''}">${esc(r)}</span>`,`<span class="ln2">${L.name?L.lane:''}</span>`,`<span class="nm">${L.name?nameHtml(L.name):''}</span>`,`<span class="cl">${esc(code(L))}</span>`,`<span class="${st?'tm st':'tm'}">${st?esc(st):L.time!=null&&L.name?fmt(L.time):''}</span>`];
       return `<div class="row${r===1?' p1':''}" style="--i:${i}">${cells.map((c,j)=>c.replace('<span ',`<span style="--j:${j}" `)).join('')}</div>`});
   }else rows=lanes.map(L=>{
