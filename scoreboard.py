@@ -89,6 +89,68 @@ quantum = QuantumLink(lambda p: apply_patch(p))
 mdb = MeetDB()
 
 
+def heat_lanes(event_no, heat):
+    """Склад запливу з бази: 8 доріжок (порожні, якщо бази немає)."""
+    r = mdb.heat(event_no, heat) if mdb.status()["ok"] else {"event": "", "lanes": []}
+    lanes = [{"lane": i, "name": "", "club": "", "code": "", "time": None, "place": None, "splits": [],
+              "status": "", "reaction": None} for i in range(1, 9)]
+    for l in r["lanes"]:
+        if 1 <= l["lane"] <= 8:
+            lanes[l["lane"] - 1].update(l)
+    return r["event"], lanes
+
+
+def on_quantum(ev):
+    """Подія з пульта Quantum → стан табло.
+    0 = заплив вибрано (склад з бази), 2S = старт (секундомір веде програма), 2A = дотик,
+    3 = статус доріжки (DSQ/DNF/DNS), 1 = кінець запливу / офіційно."""
+    mode, kind = ev.get("mode"), ev.get("kind")
+    with lock:
+        H = state.setdefault("heat", {})
+        key = (ev.get("event"), ev.get("heat"))
+        same = H.get("qkey") == list(key) or key[0] is None
+        if mode == "0" or (mode == "2" and not same):
+            if key[0] is None:
+                return
+            name, lanes = heat_lanes(*key)
+            H.update({"event": name or f"№ {key[0]}", "heat": key[1], "lanes": lanes, "phase": "list",
+                      "start": None, "stopped": None, "qkey": list(key)})
+        lanes = H.get("lanes") or heat_lanes(*key)[1]
+        H["lanes"] = lanes
+        lane = next((l for l in lanes if l.get("lane") == ev.get("lane")), None)
+        if mode == "2" and kind == "S":
+            H.update({"phase": "race", "start": int(time.time() * 1000), "stopped": None})
+            for l in lanes:
+                l.update({"time": None, "place": None, "splits": [], "status": "", "reaction": None})
+        elif mode == "2" and kind == "A" and lane is not None and ev.get("ms") is not None:
+            dist = mdb.evdist.get(key[0], 0) if key[0] else 0
+            plen = mdb.pool_len or 50
+            lap = ev.get("lap") or 1
+            # якщо дистанція відома й це не останній відрізок — проміжний час
+            if dist and lap * plen < dist:
+                sp = [s for s in lane.get("splits") or [] if s.get("dist") != lap * plen]
+                sp.append({"dist": lap * plen, "time": ev["ms"], "place": ev.get("place")})
+                lane["splits"] = sorted(sp, key=lambda s: s["dist"])
+            else:
+                lane["time"], lane["place"] = ev["ms"], ev.get("place")
+                if H.get("phase") in ("list", None):
+                    H["phase"] = "race"
+                done = [l for l in lanes if l.get("name") and l.get("time") is None and not l.get("status")]
+                if not done or not any(l.get("name") for l in lanes):
+                    H["phase"] = "result"
+                H["stopped"] = max(l["time"] for l in lanes if l.get("time") is not None)
+        elif mode == "3" and lane is not None:
+            st = ev.get("text", "").upper()
+            lane["status"] = st if st in ("DSQ", "DNF", "DNS") else ""
+        elif mode == "1":
+            H["phase"] = "official"
+        save_state()
+    broadcast()
+
+
+quantum.on_event = on_quantum
+
+
 def load_config():
     try:
         with open(CONFIG_FILE, encoding="utf-8") as f:
@@ -191,18 +253,16 @@ def _api(path, q, body):
         if not mdb.status()["ok"]:
             return {"ok": False, "error": "База не підключена: " + (mdb.error or "відкрийте її на вкладці «Підключення»")}
         try:
-            r = mdb.heat(int(body.get("event", 0)), int(body.get("heat", 0)))
+            key = (int(body.get("event", 0)), int(body.get("heat", 0)))
         except (TypeError, ValueError):
             return {"ok": False, "error": "Не обрано програму або заплив"}
-        if not r["lanes"]:
-            return {"ok": False, "error": f"У базі немає спортсменів для № {body.get('event')} заплив {body.get('heat')}"}
-        lanes = [{"lane": i, "name": "", "club": "", "code": "", "time": None, "place": None, "splits": []} for i in range(1, 9)]
-        for l in r["lanes"]:
-            if 1 <= l["lane"] <= 8:
-                lanes[l["lane"] - 1].update(l)
-        apply_patch({"mode": "results", "heat": {"event": r["event"], "heat": int(body.get("heat", 0)), "lanes": lanes,
+        name, lanes = heat_lanes(*key)
+        count = sum(1 for l in lanes if l.get("name"))
+        if not count:
+            return {"ok": False, "error": f"У базі немає спортсменів для № {key[0]} заплив {key[1]}"}
+        apply_patch({"mode": "results", "heat": {"event": name, "heat": key[1], "lanes": lanes, "qkey": list(key),
                               "phase": "list", "start": None, "stopped": None}})
-        return {"ok": True, "count": len(r["lanes"])}
+        return {"ok": True, "count": count}
     return None
 
 

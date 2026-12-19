@@ -10,6 +10,18 @@ import os, threading, time, datetime
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 
+def parse_time(txt):
+    """«56.42», «1:13.32», «1:02:03.45» → мілісекунди; інакше None."""
+    try:
+        parts = txt.split(":")
+        sec = float(parts[-1])
+        mins = int(parts[-2]) if len(parts) > 1 else 0
+        hrs = int(parts[-3]) if len(parts) > 2 else 0
+        return round(((hrs * 60 + mins) * 60 + sec) * 1000)
+    except (ValueError, IndexError):
+        return None
+
+
 class QuantumLink:
     def __init__(self, on_patch):
         self.on_patch = on_patch
@@ -21,6 +33,9 @@ class QuantumLink:
         self.tail = bytearray()
         self.error = ""
         self.port = None
+        self.buf = bytearray()
+        self.head = None
+        self.on_event = None
 
     @staticmethod
     def ports():
@@ -81,8 +96,55 @@ class QuantumLink:
             f.close()
 
     def parse(self, chunk):
-        """TODO: розбір протоколу Quantum. Має викликати self.on_patch({"heat": {...}})."""
-        pass
+        """Протокол виходу на табло Quantum (розібрано з запису 19.12):
+        кадр = 01 … 04. Після 01 02 08 іде або заголовок, або рядок даних (починається з 0A).
+        Заголовок (16 символів): [0] режим 0 вибрано / 2 заплив / 3 статус / 1 кінець,
+          [1] тип S старт / A дотик, [6:12] «1» + № програми (3 цифри) + заплив (2), [15] місце.
+        Дані: [доріжка] [коло] 02 [12 символів вирівняно праворуч: час або DSQ/DNF/DNS].
+        Кадр 01 12 … 04 — сигнал «на зв'язку», без даних."""
+        self.buf.extend(chunk)
+        while True:
+            a = self.buf.find(1)
+            if a < 0:
+                self.buf.clear(); return
+            b = self.buf.find(4, a + 1)
+            if b < 0:
+                del self.buf[:a]
+                if len(self.buf) > 512: self.buf.clear()
+                return
+            frame = bytes(self.buf[a + 1:b]); del self.buf[:b + 1]
+            try:
+                self._frame(frame)
+            except Exception as e:  # кривий кадр не має зупиняти читання
+                self.error = f"Не вдалося розібрати кадр {frame.hex(' ')}: {e}"
+
+    def _frame(self, f):
+        if len(f) < 3 or f[0] != 2 or f[1] != 8:
+            return
+        body = f[2:]
+        if body[:1] == b"\n":
+            if self.head is None:
+                return
+            head, self.head = self.head, None
+            left, _, right = body[1:].partition(b"\x02")
+            parts = left.decode("latin-1").split()
+            ev = dict(head)
+            ev["lane"] = int(parts[0]) if parts and parts[0].isdigit() else None
+            ev["lap"] = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None
+            txt = right.decode("latin-1").strip()
+            ev["text"] = txt
+            ev["ms"] = parse_time(txt)
+            if self.on_event:
+                self.on_event(ev)
+            return
+        t = body.decode("latin-1")
+        num = t[6:12].strip()
+        ev = {"mode": t[:1], "kind": t[1:2].strip(), "code": t[3:5]}
+        ev["event"] = int(num[-5:-2]) if len(num) >= 5 and num[-5:].isdigit() else None
+        ev["heat"] = int(num[-2:]) if len(num) >= 2 and num[-2:].isdigit() else None
+        pl = t[12:].strip()
+        ev["place"] = int(pl) if pl.isdigit() and int(pl) > 0 else None
+        self.head = ev
 
     def status(self):
         alive = bool(self.ser) and time.time() - self.last_rx < 5
@@ -106,6 +168,8 @@ class MeetDB:
         self.events = {}     # event_no -> назва
         self.meet = {}       # дані про змагання й басейн для екрана «Басейн»
         self.evmeta = {}     # event_no -> {session, sorder, disc}
+        self.evdist = {}     # event_no -> дистанція в метрах (для одного плавця)
+        self.pool_len = 0    # 50 / 25, 0 = невідомо
         self.sessions = {}   # session key -> назва
 
     @staticmethod
@@ -118,6 +182,7 @@ class MeetDB:
 
     def open(self, path, password=""):
         self.path, self.error, self.info, self.heats, self.events, self.tables, self.meet = path, "", "", {}, {}, [], {}
+        self.evdist, self.pool_len = {}, 0
         self.evmeta, self.sessions = {}, {}
         if not os.path.isfile(path):
             self.error = "Файл не знайдено"
@@ -223,8 +288,10 @@ class MeetDB:
         codes = {g(c, "clubid"): str(g(c, "code", "shortname", "name", default="")).strip() for c in crow}
         aths = {g(a, "athleteid"): a for a in rows("athlete")}
         stroke_names = {1: "вільний стиль", 2: "на спині", 3: "брас", 4: "батерфляй", 5: "комплексне плавання"}
-        styles = {}
+        styles, sdist = {}, {}
         for s in rows("swimstyle"):
+            try: sdist[g(s, "swimstyleid")] = int(g(s, "distance", default=0) or 0)
+            except (TypeError, ValueError): pass
             dist, stroke, rc = g(s, "distance", default=0), g(s, "stroke", default=0), g(s, "relaycount", default=1)
             try:
                 txt = f"{'%dx' % int(rc) if rc and int(rc) > 1 else ''}{int(dist)} м {stroke_names.get(int(stroke), '')}".strip()
@@ -266,6 +333,7 @@ class MeetDB:
             so, sl = sess.get(g(e, "swimsessionid"), (0, "Усі сесії"))
             self.sessions[sl] = so
             self.evmeta[no] = {"session": sl, "disc": self.events[no]}
+            self.evdist[no] = sdist.get(g(e, "swimstyleid"), 0)
         heats = {}
         for h in rows("heat"):
             heats[g(h, "heatid")] = (g(h, "swimeventid"), g(h, "heatnumber", "number", "heat"))
@@ -325,6 +393,7 @@ class MeetDB:
             return ""
         course = (mv.get("COURSE") or fuzzy(("course",))).upper()
         length = "50 м" if course in ("1", "LCM", "L") else "25 м" if course in ("2", "3", "SCM", "S") else ""
+        self.pool_len = 50 if length == "50 м" else 25 if length == "25 м" else 0
         lanes = mv.get("LANEMAX") or fuzzy(("lanemax",))
         meet["title"] = mv.get("NAME") or mv.get("NAMEEN") or fuzzy(("meet", "name"))
         place = [x for x in (mv.get("FACILITYNAME"), mv.get("CITY")) if x]
