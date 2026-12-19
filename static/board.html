@@ -120,7 +120,7 @@ const nameHtml=n=>{const[f,...r]=String(n||'').trim().split(/\s+/);return `<b>${
 
 /* місце на останньому проміжному серед тих, хто його пройшов */
 const STATUS={DSQ:'ДИСКВ.',DNS:'НЕ СТАРТ.',DNF:'НЕ ФІН.'};
-const SHOW_MS=15000;          /* проміжні й реакція світяться 15 с і зникають */
+const SHOW_MS=10000;          /* проміжні й реакція світяться 10 с і зникають */
 const seen=new Map();         /* коли табло вперше побачило кожен проміжний */
 function fresh(key){const now=Date.now();if(!seen.has(key))seen.set(key,now);if(seen.size>400)seen.clear();return now-seen.get(key)<SHOW_MS}
 const code=L=>L.code||L.club||'';
