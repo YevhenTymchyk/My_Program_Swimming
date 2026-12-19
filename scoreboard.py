@@ -122,23 +122,24 @@ def on_quantum(ev):
             H.update({"phase": "race", "start": int(time.time() * 1000), "stopped": None})
             for l in lanes:
                 l.update({"time": None, "place": None, "splits": [], "status": "", "reaction": None})
-        elif mode == "2" and kind == "A" and lane is not None and ev.get("ms") is not None:
-            dist = mdb.evdist.get(key[0], 0) if key[0] else 0
+        elif mode == "2" and kind == "I" and lane is not None and ev.get("ms") is not None:
+            # проміжний час: коло × довжина басейну; зберігаємо за номером кола (дотики можуть прийти не по порядку)
             plen = mdb.pool_len or 50
             lap = ev.get("lap") or 1
-            # якщо дистанція відома й це не останній відрізок — проміжний час
-            if dist and lap * plen < dist:
-                sp = [s for s in lane.get("splits") or [] if s.get("dist") != lap * plen]
-                sp.append({"dist": lap * plen, "time": ev["ms"], "place": ev.get("place")})
-                lane["splits"] = sorted(sp, key=lambda s: s["dist"])
-            else:
-                lane["time"], lane["place"] = ev["ms"], ev.get("place")
-                if H.get("phase") in ("list", None):
-                    H["phase"] = "race"
-                done = [l for l in lanes if l.get("name") and l.get("time") is None and not l.get("status")]
-                if not done or not any(l.get("name") for l in lanes):
-                    H["phase"] = "result"
-                H["stopped"] = max(l["time"] for l in lanes if l.get("time") is not None)
+            sp = [s for s in lane.get("splits") or [] if s.get("dist") != lap * plen]
+            sp.append({"dist": lap * plen, "time": ev["ms"]})
+            lane["splits"] = sorted(sp, key=lambda s: s["dist"])
+            if H.get("phase") in ("list", None):
+                H["phase"] = "race"
+        elif mode == "2" and kind == "A" and lane is not None and ev.get("ms") is not None:
+            # фініш (7B… — резервний час кнопкою, його не показуємо)
+            lane["time"], lane["place"] = ev["ms"], ev.get("place")
+            if H.get("phase") in ("list", None):
+                H["phase"] = "race"
+            done = [l for l in lanes if l.get("name") and l.get("time") is None and not l.get("status")]
+            if not done or not any(l.get("name") for l in lanes):
+                H["phase"] = "result"
+            H["stopped"] = max(l["time"] for l in lanes if l.get("time") is not None)
         elif mode == "3" and lane is not None:
             st = ev.get("text", "").upper()
             lane["status"] = st if st in ("DSQ", "DNF", "DNS") else ""
